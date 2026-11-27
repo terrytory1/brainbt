@@ -73,7 +73,10 @@ export function MatchScreen({ game, match }: { game: Game; match: MatchState }) 
           {round && <small>{GAMES[round.game].name}</small>}
         </div>
         <div className="player opp">
-          <span className="name">{opp?.nickname ?? '상대'}</span>
+          <span className="name">
+            {opp?.isBot && '🤖 '}
+            {opp?.nickname ?? '상대'}
+          </span>
           <span className="score">{match.oppScore}</span>
         </div>
       </header>

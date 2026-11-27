@@ -154,6 +154,17 @@ input:focus {
   display: flex;
   gap: 8px;
 }
+.practice {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr 1fr;
+  align-items: center;
+  gap: 8px;
+}
+.practice span {
+  color: var(--muted);
+  font-size: 0.9rem;
+  padding-right: 4px;
+}
 .join input {
   text-transform: uppercase;
   letter-spacing: 0.2em;

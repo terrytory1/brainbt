@@ -28,8 +28,8 @@ afterEach(async () => {
   cleanup = [];
 });
 
-async function setup() {
-  const srv = createGameServer({ timing: FAST });
+async function setup(opts: Parameters<typeof createGameServer>[0] = {}) {
+  const srv = createGameServer({ timing: FAST, botFallbackMs: 0, ...opts });
   const port = await srv.listen(0);
   const clients: Client[] = [];
   const client = (hello: Partial<ClientHello> | null = {}): Client => {
@@ -66,16 +66,18 @@ function bot(c: Client, smart: boolean) {
   });
 }
 
-const once = <T>(c: Client, ev: 'match:start' | 'match:end') =>
+const once = <T>(c: Client, ev: 'match:start' | 'match:end' | 'round:end') =>
   new Promise<T>((resolve) => c.once(ev, resolve as never));
 
 describe('version', () => {
   it('버전 정보가 없거나 너무 낮으면 접속을 거부한다 (업데이트 안내)', async () => {
     const { client } = await setup();
-    for (const c of [client(null), client({ protocol: 0 })]) {
-      const err = await new Promise<Error>((resolve) => c.once('connect_error', resolve));
-      expect(err.message).toBe(UPDATE_REQUIRED);
-    }
+    const errors = await Promise.all(
+      [client(null), client({ protocol: 0 })].map(
+        (c) => new Promise<Error>((resolve) => c.once('connect_error', resolve)),
+      ),
+    );
+    for (const err of errors) expect(err.message).toBe(UPDATE_REQUIRED);
   });
 
   it('버전이 다르면 매칭되지 않는다', async () => {
@@ -168,5 +170,65 @@ describe('match', () => {
     b.emit('rematch:request');
     const m2 = await second;
     expect(m2.matchId).not.toBe(m1.matchId);
+  });
+});
+
+describe('bot', () => {
+  it('연습 모드: 봇과 끝까지 대전하고, 봇도 문제를 푼다', async () => {
+    const { client } = await setup({ timing: { ...FAST, roundMs: 1500 } });
+    const a = client();
+    bot(a, true);
+    const start = once<MatchStart>(a, 'match:start');
+    const end = once<MatchEnd>(a, 'match:end');
+    let botAnswered = 0;
+    let botId = '';
+    a.on('round:end', (r) => (botAnswered += r.answered[botId] ?? 0));
+
+    expect(await a.emitWithAck('bot:start', { nickname: 'A', skill: 'hard' })).toEqual({ ok: true });
+    const m = await start;
+    const botPlayer = m.players.find((p) => p.isBot);
+    expect(botPlayer).toBeDefined();
+    botId = botPlayer!.id;
+
+    const e = await end;
+    expect(e.reason).toBe('complete');
+    expect(botAnswered).toBeGreaterThan(0);
+  }, 15000);
+
+  it('빠른 대전에서 상대가 없으면 봇과 매칭된다', async () => {
+    const { client } = await setup({ botFallbackMs: 100 });
+    const a = client();
+    const start = once<MatchStart>(a, 'match:start');
+    await a.emitWithAck('queue:join', 'A');
+    const m = await start;
+    expect(m.players.some((p) => p.isBot)).toBe(true);
+  });
+
+  it('대기 중 사람이 들어오면 봇이 아니라 사람과 매칭된다', async () => {
+    const { client } = await setup({ botFallbackMs: 300 });
+    const a = client();
+    const b = client();
+    const start = once<MatchStart>(a, 'match:start');
+    await a.emitWithAck('queue:join', 'A');
+    await b.emitWithAck('queue:join', 'B');
+    const m = await start;
+    expect(m.players.some((p) => p.isBot)).toBe(false);
+    await new Promise((r) => setTimeout(r, 400)); // 봇 타이머가 남아 있다가 엉뚱한 매치를 만들지 않는지
+    expect(a.connected).toBe(true);
+  });
+
+  it('봇과의 재대결은 내가 요청하면 바로 시작된다', async () => {
+    const { client } = await setup();
+    const a = client();
+    const first = once<MatchStart>(a, 'match:start');
+    const end = once<MatchEnd>(a, 'match:end');
+    await a.emitWithAck('bot:start', { nickname: 'A', skill: 'easy' });
+    const m1 = await first;
+    await end;
+    const second = once<MatchStart>(a, 'match:start');
+    a.emit('rematch:request');
+    const m2 = await second;
+    expect(m2.matchId).not.toBe(m1.matchId);
+    expect(m2.players.some((p) => p.isBot)).toBe(true);
   });
 });

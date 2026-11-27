@@ -5,29 +5,37 @@ import path from 'node:path';
 import express from 'express';
 import { Server } from 'socket.io';
 import {
+  BOT_SKILLS,
   MIN_PROTOCOL_VERSION,
   PROTOCOL_VERSION,
   TIMING,
   UPDATE_REQUIRED,
   sanitizeNickname,
+  type BotSkill,
   type ClientHello,
   type Platform,
   type Timing,
 } from '@brain/shared';
-import { Match } from './match';
+import { Match, type Participant } from './match';
+import { botName } from './bot';
 import type { GameServer, GameSocket } from './types';
 
 export interface GameServerOptions {
   timing?: Partial<Timing>;
   /** 빌드된 클라이언트(dist)가 있으면 같은 서버에서 정적 파일로 서빙 */
   clientDist?: string;
+  /** 빠른 대전에서 이 시간 동안 상대가 없으면 봇과 매칭 (0 = 끔) */
+  botFallbackMs?: number;
 }
+
+const DEFAULT_BOT_FALLBACK_MS = 8000;
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 헷갈리는 0/O, 1/I 제외
 const CODE_LENGTH = 4;
 
 export function createGameServer(opts: GameServerOptions = {}) {
   const timing: Timing = { ...TIMING, ...opts.timing };
+  const botFallbackMs = opts.botFallbackMs ?? DEFAULT_BOT_FALLBACK_MS;
 
   const app = express();
   app.get('/health', (_req, res) => {
@@ -68,10 +76,13 @@ export function createGameServer(opts: GameServerOptions = {}) {
   const matches = new Map<string, Match>();
   let queue: GameSocket[] = [];
   const rooms = new Map<string, GameSocket>(); // 방 코드 → 방장
+  const botTimers = new Map<string, NodeJS.Timeout>(); // 대기열 소켓 id → 봇 매칭 타이머
 
   function removeFromWaiting(s: GameSocket): void {
     queue = queue.filter((x) => x.id !== s.id);
     for (const [code, host] of rooms) if (host.id === s.id) rooms.delete(code);
+    clearTimeout(botTimers.get(s.id));
+    botTimers.delete(s.id);
   }
 
   function currentMatch(s: GameSocket): Match | undefined {
@@ -88,15 +99,18 @@ export function createGameServer(opts: GameServerOptions = {}) {
     return true;
   }
 
-  function startMatch(sockets: GameSocket[]): void {
-    sockets.forEach(removeFromWaiting);
-    const match = new Match(io, sockets, timing, {
-      onRematch: (ss) => startMatch(ss),
+  function startMatch(participants: Participant[]): void {
+    for (const p of participants) if (p.kind === 'human') removeFromWaiting(p.socket);
+    const match = new Match(io, participants, timing, {
+      onRematch: (ps) => startMatch(ps),
       onDispose: (m) => matches.delete(m.id),
     });
     matches.set(match.id, match);
     match.start();
   }
+
+  const human = (socket: GameSocket): Participant => ({ kind: 'human', socket });
+  const bot = (skill: BotSkill): Participant => ({ kind: 'bot', nickname: botName(), skill });
 
   function newRoomCode(): string {
     for (;;) {
@@ -118,8 +132,27 @@ export function createGameServer(opts: GameServerOptions = {}) {
       const opponent = queue.find(
         (x) => x.connected && x.id !== s.id && x.data.protocol === s.data.protocol,
       );
-      if (opponent) startMatch([opponent, s]);
-      else queue.push(s);
+      if (opponent) return startMatch([human(opponent), human(s)]);
+
+      queue.push(s);
+      // 사람이 없으면 잠시 뒤 봇과 매칭 (초기 유저가 적을 때 대기 이탈 방지)
+      if (botFallbackMs > 0) {
+        const t = setTimeout(() => {
+          botTimers.delete(s.id);
+          if (s.connected && queue.some((x) => x.id === s.id)) startMatch([human(s), bot('normal')]);
+        }, botFallbackMs);
+        t.unref?.();
+        botTimers.set(s.id, t);
+      }
+    });
+
+    s.on('bot:start', (p, ack) => {
+      if (typeof ack !== 'function') return;
+      if (!readyForNewGame(s)) return ack({ ok: false, error: '이미 게임 중이에요' });
+      const skill: BotSkill = BOT_SKILLS.includes(p?.skill) ? p.skill : 'normal';
+      s.data.nickname = sanitizeNickname(p?.nickname);
+      ack({ ok: true });
+      startMatch([human(s), bot(skill)]);
     });
 
     s.on('queue:leave', () => removeFromWaiting(s));
@@ -144,7 +177,7 @@ export function createGameServer(opts: GameServerOptions = {}) {
       if (!readyForNewGame(s)) return ack({ ok: false, error: '이미 게임 중이에요' });
       s.data.nickname = sanitizeNickname(p.nickname);
       ack({ ok: true });
-      startMatch([host, s]);
+      startMatch([human(host), human(s)]);
     });
 
     s.on('room:cancel', () => removeFromWaiting(s));
@@ -167,6 +200,8 @@ export function createGameServer(opts: GameServerOptions = {}) {
       });
     },
     close(): Promise<void> {
+      for (const t of botTimers.values()) clearTimeout(t);
+      botTimers.clear();
       for (const m of [...matches.values()]) m.dispose();
       return new Promise((resolve) => io.close(() => resolve()));
     },

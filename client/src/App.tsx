@@ -23,7 +23,13 @@ export function App() {
       screen = <Home game={game} />;
       break;
     case 'queue':
-      screen = <Waiting title="상대를 찾는 중…" onCancel={game.cancelWaiting} />;
+      screen = (
+        <Waiting
+          title="상대를 찾는 중…"
+          hint="잠시 기다려도 상대가 없으면 봇과 대전해요"
+          onCancel={game.cancelWaiting}
+        />
+      );
       break;
     case 'room':
       screen = <Waiting title="친구를 기다리는 중…" code={game.view.code} onCancel={game.cancelWaiting} />;

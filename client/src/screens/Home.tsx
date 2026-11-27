@@ -68,6 +68,20 @@ export function Home({ game }: { game: Game }) {
         <button className="btn" disabled={disabled} onClick={() => game.createRoom(nick())}>
           친구와 대전 (방 만들기)
         </button>
+        <div className="practice">
+          <span>연습 (봇)</span>
+          {(
+            [
+              ['easy', '쉬움'],
+              ['normal', '보통'],
+              ['hard', '어려움'],
+            ] as const
+          ).map(([skill, label]) => (
+            <button key={skill} className="btn small" disabled={disabled} onClick={() => game.startBot(nick(), skill)}>
+              {label}
+            </button>
+          ))}
+        </div>
         <form
           className="join"
           onSubmit={(e) => {

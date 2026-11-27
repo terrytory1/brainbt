@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   UPDATE_REQUIRED,
   generateQuestion,
+  type BotSkill,
   type MatchEnd,
   type MatchStart,
   type RoundEnd,
@@ -63,9 +64,12 @@ export function useGame() {
       }
     };
     const onMatchStart = (info: MatchStart) => {
+      const opponent = info.players.find((p) => p.id !== info.you);
+      if (viewRef.current.name === 'queue' && opponent?.isBot)
+        setNotice('지금은 대기 중인 상대가 없어서 봇과 대전해요');
       updateMatch(() => ({
         info,
-        opponentId: info.players.find((p) => p.id !== info.you)?.id ?? '',
+        opponentId: opponent?.id ?? '',
         round: null,
         localStart: 0,
         localEnd: 0,
@@ -156,6 +160,11 @@ export function useGame() {
     [setView],
   );
 
+  const startBot = useCallback(async (nickname: string, skill: BotSkill) => {
+    const res = await socket.emitWithAck('bot:start', { nickname, skill });
+    if (!res.ok) setNotice(res.error);
+  }, []);
+
   const joinRoom = useCallback(async (code: string, nickname: string) => {
     const res = await socket.emitWithAck('room:join', { code, nickname });
     if (!res.ok) setNotice(res.error);
@@ -197,6 +206,7 @@ export function useGame() {
     clearNotice: () => setNotice(null),
     quickMatch,
     createRoom,
+    startBot,
     joinRoom,
     cancelWaiting,
     answer,
