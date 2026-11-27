@@ -1,0 +1,144 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { io as connect, type Socket } from 'socket.io-client';
+import {
+  generateQuestion,
+  type ClientToServerEvents,
+  type MatchEnd,
+  type MatchStart,
+  type ServerToClientEvents,
+} from '@brain/shared';
+import { createGameServer } from '../src/app';
+
+type Client = Socket<ServerToClientEvents, ClientToServerEvents>;
+
+const FAST = {
+  countdownMs: 50,
+  roundMs: 400,
+  betweenRoundsMs: 50,
+  graceMs: 100,
+  minAnswerIntervalMs: 0,
+};
+
+let cleanup: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  for (const fn of cleanup.reverse()) await fn();
+  cleanup = [];
+});
+
+async function setup() {
+  const srv = createGameServer({ timing: FAST });
+  const port = await srv.listen(0);
+  const clients: Client[] = [];
+  const client = (): Client => {
+    const c: Client = connect(`http://localhost:${port}`, { transports: ['websocket'], forceNew: true });
+    clients.push(c);
+    return c;
+  };
+  cleanup.push(async () => {
+    clients.forEach((c) => c.close());
+    await srv.close();
+  });
+  return { client };
+}
+
+/** 라운드마다 자동으로 답하는 봇. smart=false면 일부러 오답 */
+function bot(c: Client, smart: boolean) {
+  c.on('round:start', (r) => {
+    const begin = Date.now() + r.startsInMs;
+    let q = 0;
+    const tick = () => {
+      if (Date.now() > begin + r.durationMs - 30) return;
+      const question = generateQuestion(r.game, r.seed, q);
+      const choice = smart ? question.answer : (question.answer + 1) % question.choices.length;
+      c.emit('answer', { round: r.round, q, choice });
+      q++;
+      setTimeout(tick, 25);
+    };
+    setTimeout(tick, r.startsInMs + 5);
+  });
+}
+
+const once = <T>(c: Client, ev: 'match:start' | 'match:end') =>
+  new Promise<T>((resolve) => c.once(ev, resolve as never));
+
+describe('match', () => {
+  it('빠른 대전: 3라운드를 끝까지 하고, 정답을 많이 맞힌 쪽이 이긴다', async () => {
+    const { client } = await setup();
+    const a = client();
+    const b = client();
+    bot(a, true);
+    bot(b, false);
+    const startA = once<MatchStart>(a, 'match:start');
+    const endA = once<MatchEnd>(a, 'match:end');
+    const endB = once<MatchEnd>(b, 'match:end');
+
+    expect(await a.emitWithAck('queue:join', 'A')).toEqual({ ok: true });
+    expect(await b.emitWithAck('queue:join', 'B')).toEqual({ ok: true });
+
+    const { you: aId, players } = await startA;
+    expect(players.map((p) => p.nickname)).toEqual(['A', 'B']);
+    const [ea, eb] = await Promise.all([endA, endB]);
+    expect(ea).toEqual(eb);
+    expect(ea.reason).toBe('complete');
+    expect(ea.winnerId).toBe(aId);
+    expect(ea.totals[aId]).toBeGreaterThan(0);
+  });
+
+  it('조작된 답(잘못된 문제 번호, 잘못된 라운드)은 무시된다', async () => {
+    const { client } = await setup();
+    const a = client();
+    const b = client();
+    const results: boolean[] = [];
+    a.on('answer:result', (r) => results.push(r.correct));
+    a.once('round:start', (r) => {
+      setTimeout(() => {
+        const q0 = generateQuestion(r.game, r.seed, 0);
+        a.emit('answer', { round: r.round, q: 5, choice: 0 }); // 순서 건너뛰기
+        a.emit('answer', { round: r.round + 1, q: 0, choice: 0 }); // 다른 라운드
+        a.emit('answer', { round: r.round, q: 0, choice: q0.answer }); // 정상
+      }, r.startsInMs + 10);
+    });
+    await a.emitWithAck('queue:join', 'A');
+    await b.emitWithAck('queue:join', 'B');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(results).toEqual([true]);
+  });
+
+  it('친구 방: 코드로 참가하고, 상대가 나가면 기권승', async () => {
+    const { client } = await setup();
+    const host = client();
+    const guest = client();
+    const startHost = once<MatchStart>(host, 'match:start');
+    const endHost = once<MatchEnd>(host, 'match:end');
+
+    const created = await host.emitWithAck('room:create', 'Host');
+    if (!created.ok) throw new Error(created.error);
+    expect(created.code).toMatch(/^[A-Z2-9]{4}$/);
+
+    expect(await guest.emitWithAck('room:join', { code: 'ZZZZ', nickname: 'G' })).toMatchObject({ ok: false });
+    expect(await guest.emitWithAck('room:join', { code: created.code.toLowerCase(), nickname: 'G' })).toEqual({ ok: true });
+
+    const { you: hostId } = await startHost;
+    guest.disconnect();
+    const end = await endHost;
+    expect(end).toMatchObject({ reason: 'forfeit', winnerId: hostId });
+  });
+
+  it('재대결: 둘 다 요청하면 새 매치가 시작된다', async () => {
+    const { client } = await setup();
+    const a = client();
+    const b = client();
+    const endA = once<MatchEnd>(a, 'match:end');
+    const first = once<MatchStart>(a, 'match:start');
+    await a.emitWithAck('queue:join', 'A');
+    await b.emitWithAck('queue:join', 'B');
+    const m1 = await first;
+    await endA;
+
+    const second = once<MatchStart>(a, 'match:start');
+    a.emit('rematch:request');
+    b.emit('rematch:request');
+    const m2 = await second;
+    expect(m2.matchId).not.toBe(m1.matchId);
+  });
+});

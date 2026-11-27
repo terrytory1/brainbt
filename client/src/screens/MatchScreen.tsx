@@ -1,0 +1,142 @@
+import { useEffect, useMemo, useState } from 'react';
+import { GAMES, generateQuestion } from '@brain/shared';
+import type { Game, MatchState } from '../useGame';
+import { vibrate } from '../storage';
+import { GameView } from './GameView';
+import { Result } from './Result';
+
+/** 매 프레임 갱신되는 현재 시각 (타이머 표시용) */
+function useNow(): number {
+  const [now, setNow] = useState(() => performance.now());
+  useEffect(() => {
+    let id = 0;
+    const loop = () => {
+      setNow(performance.now());
+      id = requestAnimationFrame(loop);
+    };
+    id = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return now;
+}
+
+export function MatchScreen({ game, match }: { game: Game; match: MatchState }) {
+  const now = useNow();
+  const [flash, setFlash] = useState<{ n: number; ok: boolean } | null>(null);
+
+  const { round, info } = match;
+  const me = info.players.find((p) => p.id === info.you)!;
+  const opp = info.players.find((p) => p.id === match.opponentId);
+
+  const countdown = match.phase === 'round' && now < match.localStart;
+  const playing = match.phase === 'round' && now >= match.localStart && now < match.localEnd;
+  const timeUp = match.phase === 'round' && now >= match.localEnd;
+  const remaining = round ? Math.max(0, match.localEnd - Math.max(now, match.localStart)) : 0;
+
+  const question = useMemo(
+    () => (round ? generateQuestion(round.game, round.seed, match.q) : null),
+    [round, match.q],
+  );
+
+  const choose = (i: number) => {
+    const ok = game.answer(i);
+    if (ok === null) return;
+    setFlash((f) => ({ n: (f?.n ?? 0) + 1, ok }));
+    vibrate(ok ? 8 : [30, 40, 30]);
+  };
+
+  // 데스크톱: 숫자키 1~4로 답하기
+  useEffect(() => {
+    if (!playing) return;
+    const onKey = (e: KeyboardEvent) => {
+      const i = Number(e.key) - 1;
+      if (i >= 0 && i < 4) choose(i);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  if (match.phase === 'matchEnd') return <Result game={game} match={match} />;
+
+  const lastRound = match.history[match.history.length - 1];
+  const roundNo = (round?.round ?? 0) + 1;
+
+  return (
+    <main className="screen match">
+      <header className="hud">
+        <div className="player me">
+          <span className="name">{me.nickname}</span>
+          <span className="score">{match.myScore}</span>
+        </div>
+        <div className="round-label">
+          {roundNo}/{info.totalRounds}
+          {round && <small>{GAMES[round.game].name}</small>}
+        </div>
+        <div className="player opp">
+          <span className="name">{opp?.nickname ?? '상대'}</span>
+          <span className="score">{match.oppScore}</span>
+        </div>
+      </header>
+
+      <div className="timer">
+        <div
+          className={`bar ${remaining < 5000 ? 'low' : ''}`}
+          style={{ width: `${round ? (remaining / round.durationMs) * 100 : 100}%` }}
+        />
+      </div>
+
+      <section className="stage">
+        {match.opponentLeft && match.phase !== 'roundEnd' && <p className="muted">상대가 나갔어요</p>}
+
+        {match.phase === 'waiting' && <p className="muted">곧 시작해요…</p>}
+
+        {countdown && round && (
+          <div className="intro">
+            <h2>{GAMES[round.game].name}</h2>
+            <p>{GAMES[round.game].instruction}</p>
+            <div className="count">{Math.ceil((match.localStart - now) / 1000)}</div>
+          </div>
+        )}
+
+        {playing && question && (
+          <>
+            {match.combo >= 2 && <div className="combo">{match.combo} COMBO</div>}
+            <GameView key={match.q} question={question} onChoice={choose} />
+          </>
+        )}
+
+        {timeUp && <div className="intro"><h2>시간 종료!</h2></div>}
+
+        {match.phase === 'roundEnd' && lastRound && (
+          <div className="intro">
+            <h2>{GAMES[lastRound.game].name} 결과</h2>
+            <div className="round-result">
+              <div>
+                <b>{lastRound.roundScores[me.id]}</b>
+                <small>
+                  {lastRound.correct[me.id]}/{lastRound.answered[me.id]} 정답
+                </small>
+              </div>
+              <span className="vs">vs</span>
+              <div>
+                <b>{lastRound.roundScores[match.opponentId]}</b>
+                <small>
+                  {lastRound.correct[match.opponentId]}/{lastRound.answered[match.opponentId]} 정답
+                </small>
+              </div>
+            </div>
+            <p className="muted">
+              누적 {lastRound.totals[me.id]} : {lastRound.totals[match.opponentId]}
+            </p>
+          </div>
+        )}
+
+        {flash && <div key={flash.n} className={`flash ${flash.ok ? 'ok' : 'bad'}`} aria-hidden />}
+      </section>
+
+      <button className="btn ghost small leave" onClick={game.leaveMatch}>
+        나가기
+      </button>
+    </main>
+  );
+}
