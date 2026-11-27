@@ -1,8 +1,32 @@
 import type { GameId } from './games';
 
+/**
+ * 클라이언트-서버 호환 버전. 아래 중 하나라도 바뀌면 올린다.
+ * - 이벤트/메시지 형태
+ * - 문제 생성 규칙 (같은 시드 → 같은 문제가 깨지므로, 다른 버전끼리는 매칭하지 않는다)
+ * - 점수 규칙
+ */
+export const PROTOCOL_VERSION = 1;
+
+/** 서버가 받아주는 가장 오래된 클라이언트 버전. 이보다 낮으면 업데이트 요구 */
+export const MIN_PROTOCOL_VERSION = 1;
+
+export type Platform = 'web' | 'ios' | 'android';
+
+/** 소켓 접속 시 handshake.auth 로 보내는 값 */
+export interface ClientHello {
+  protocol: number;
+  platform: Platform;
+  appVersion: string;
+}
+
+/** 버전이 낮아 접속이 거부될 때 connect_error 의 message */
+export const UPDATE_REQUIRED = 'update_required';
+
 export interface PlayerInfo {
   id: string;
   nickname: string;
+  isBot?: boolean;
 }
 
 export interface MatchStart {
@@ -81,10 +105,15 @@ export interface ClientToServerEvents {
   'room:create': (nickname: string, ack: Ack<Result<{ code: string }>>) => void;
   'room:join': (p: { code: string; nickname: string }, ack: Ack<Result>) => void;
   'room:cancel': () => void;
+  /** 연습 모드: 바로 봇과 대전 */
+  'bot:start': (p: { nickname: string; skill: BotSkill }, ack: Ack<Result>) => void;
   answer: (a: AnswerMsg) => void;
   'rematch:request': () => void;
   'match:leave': () => void;
 }
+
+export const BOT_SKILLS = ['easy', 'normal', 'hard'] as const;
+export type BotSkill = (typeof BOT_SKILLS)[number];
 
 export const NICKNAME_MAX = 12;
 

@@ -3,6 +3,7 @@ import { useGame } from './useGame';
 import { Home } from './screens/Home';
 import { Waiting } from './screens/Waiting';
 import { MatchScreen } from './screens/MatchScreen';
+import { UpdateRequired } from './screens/UpdateRequired';
 
 export function App() {
   const game = useGame();
@@ -13,6 +14,8 @@ export function App() {
     const t = setTimeout(clearNotice, 2500);
     return () => clearTimeout(t);
   }, [notice, clearNotice]);
+
+  if (game.updateRequired) return <UpdateRequired />;
 
   let screen;
   switch (game.view.name) {

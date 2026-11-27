@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { io as connect, type Socket } from 'socket.io-client';
 import {
+  PROTOCOL_VERSION,
+  UPDATE_REQUIRED,
   generateQuestion,
+  type ClientHello,
   type ClientToServerEvents,
   type MatchEnd,
   type MatchStart,
@@ -29,8 +32,13 @@ async function setup() {
   const srv = createGameServer({ timing: FAST });
   const port = await srv.listen(0);
   const clients: Client[] = [];
-  const client = (): Client => {
-    const c: Client = connect(`http://localhost:${port}`, { transports: ['websocket'], forceNew: true });
+  const client = (hello: Partial<ClientHello> | null = {}): Client => {
+    const auth = hello && { protocol: PROTOCOL_VERSION, platform: 'web', appVersion: 'test', ...hello };
+    const c: Client = connect(`http://localhost:${port}`, {
+      transports: ['websocket'],
+      forceNew: true,
+      ...(auth ? { auth } : {}),
+    });
     clients.push(c);
     return c;
   };
@@ -60,6 +68,26 @@ function bot(c: Client, smart: boolean) {
 
 const once = <T>(c: Client, ev: 'match:start' | 'match:end') =>
   new Promise<T>((resolve) => c.once(ev, resolve as never));
+
+describe('version', () => {
+  it('버전 정보가 없거나 너무 낮으면 접속을 거부한다 (업데이트 안내)', async () => {
+    const { client } = await setup();
+    for (const c of [client(null), client({ protocol: 0 })]) {
+      const err = await new Promise<Error>((resolve) => c.once('connect_error', resolve));
+      expect(err.message).toBe(UPDATE_REQUIRED);
+    }
+  });
+
+  it('버전이 다르면 매칭되지 않는다', async () => {
+    const { client } = await setup();
+    const host = client({ protocol: PROTOCOL_VERSION + 1 });
+    const guest = client();
+    const created = await host.emitWithAck('room:create', 'H');
+    if (!created.ok) throw new Error(created.error);
+    const res = await guest.emitWithAck('room:join', { code: created.code, nickname: 'G' });
+    expect(res.ok).toBe(false);
+  });
+});
 
 describe('match', () => {
   it('빠른 대전: 3라운드를 끝까지 하고, 정답을 많이 맞힌 쪽이 이긴다', async () => {

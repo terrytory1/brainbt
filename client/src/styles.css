@@ -455,6 +455,14 @@ input:focus {
   font-weight: 700;
 }
 
+a.btn {
+  text-decoration: none;
+  text-align: center;
+}
+.small-text {
+  font-size: 0.8rem;
+}
+
 /* ---------- toast ---------- */
 .toast {
   position: fixed;

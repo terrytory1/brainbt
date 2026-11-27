@@ -1,8 +1,19 @@
 import { useState } from 'react';
+import { inviteLink } from '../config';
 
-export function Waiting({ title, code, onCancel }: { title: string; code?: string; onCancel: () => void }) {
+export function Waiting({
+  title,
+  hint,
+  code,
+  onCancel,
+}: {
+  title: string;
+  hint?: string;
+  code?: string;
+  onCancel: () => void;
+}) {
   const [copied, setCopied] = useState(false);
-  const link = code ? `${location.origin}/?room=${code}` : '';
+  const link = code ? inviteLink(code) : '';
 
   const share = async () => {
     try {
@@ -22,6 +33,7 @@ export function Waiting({ title, code, onCancel }: { title: string; code?: strin
     <main className="screen waiting">
       <div className="spinner" aria-hidden />
       <h2>{title}</h2>
+      {hint && <p className="muted">{hint}</p>}
       {code && (
         <section className="card">
           <p className="muted">방 코드</p>

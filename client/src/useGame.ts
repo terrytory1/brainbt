@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  UPDATE_REQUIRED,
   generateQuestion,
   type MatchEnd,
   type MatchStart,
@@ -33,6 +34,7 @@ export function useGame() {
   const [view, setViewState] = useState<View>({ name: 'home' });
   const [match, setMatchState] = useState<MatchState | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [updateRequired, setUpdateRequired] = useState(false);
 
   // 이벤트 핸들러/액션에서 최신 상태를 동기적으로 읽기 위한 ref
   const viewRef = useRef(view);
@@ -48,6 +50,10 @@ export function useGame() {
 
   useEffect(() => {
     const onConnect = () => setConnected(true);
+    const onConnectError = (err: Error) => {
+      // 서버가 버전 때문에 거부하면 자동 재접속도 멈춘다
+      if (err.message === UPDATE_REQUIRED) setUpdateRequired(true);
+    };
     const onDisconnect = () => {
       setConnected(false);
       if (viewRef.current.name !== 'home') {
@@ -104,6 +110,7 @@ export function useGame() {
     const onOpponentLeft = () => updateMatch((m) => m && { ...m, opponentLeft: true });
 
     socket.on('connect', onConnect);
+    socket.on('connect_error', onConnectError);
     socket.on('disconnect', onDisconnect);
     socket.on('match:start', onMatchStart);
     socket.on('round:start', onRoundStart);
@@ -115,6 +122,7 @@ export function useGame() {
     socket.on('opponent:left', onOpponentLeft);
     return () => {
       socket.off('connect', onConnect);
+      socket.off('connect_error', onConnectError);
       socket.off('disconnect', onDisconnect);
       socket.off('match:start', onMatchStart);
       socket.off('round:start', onRoundStart);
@@ -182,6 +190,7 @@ export function useGame() {
 
   return {
     connected,
+    updateRequired,
     view,
     match,
     notice,
