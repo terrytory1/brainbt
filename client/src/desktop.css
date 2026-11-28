@@ -1,0 +1,277 @@
+/*
+ * 레이아웃 뼈대. 폰에서는 모두 세로로 쌓이고,
+ * 넓은 화면(900px 이상)에서는 화면마다 여러 열로 펼친다.
+ */
+.split,
+.home-grid,
+.profile-grid,
+.practice-top,
+.practice-cats,
+.rule-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.split-main,
+.split-side,
+.home-main,
+.home-side,
+.profile-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.rule-grid .rule-card {
+  margin-top: 0;
+}
+.nav-brand {
+  display: none;
+}
+
+/* 홈 사이드 패널 */
+.me-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.side-list {
+  text-align: left;
+}
+.side-list ol,
+.side-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.side-list li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  font-size: 0.92rem;
+}
+.side-list li.me {
+  background: #7c5cff22;
+}
+.side-list .online-dot {
+  justify-self: center;
+}
+
+/* 랭킹: 티어 표 */
+.tier-ladder ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tier-ladder li {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 0.92rem;
+}
+.tier-ladder li.on {
+  background: #7c5cff22;
+}
+
+@media (min-width: 900px) {
+  .app {
+    max-width: 1120px;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  .screen {
+    padding: 28px 0 48px;
+    gap: 20px;
+  }
+  .screen-title {
+    font-size: 1.8rem;
+  }
+
+  /* 대전(홈): 왼쪽 큰 시작 영역 + 오른쪽 패널 */
+  .home-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 28px;
+    align-items: start;
+  }
+  .home-main {
+    background:
+      radial-gradient(80% 60% at 50% 0%, #7c5cff2e, transparent 70%),
+      var(--card);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    padding: 48px 56px;
+    min-height: 560px;
+    justify-content: center;
+    align-items: center;
+  }
+  .home-main > * {
+    width: 100%;
+    max-width: 460px;
+  }
+  .home .brand h1 {
+    font-size: 3rem;
+  }
+  .home .brand .logo {
+    font-size: 4rem;
+  }
+  .home .brand .sub {
+    margin-top: 8px;
+  }
+  .home-side {
+    position: sticky;
+    top: 84px;
+  }
+  .home .status {
+    margin-top: 0;
+  }
+
+  /* 랭킹 / 친구 / 결과: 2열 */
+  .split {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+  .split-side {
+    position: sticky;
+    top: 84px;
+  }
+  .friends-split {
+    grid-template-columns: minmax(0, 1fr) 400px;
+  }
+  .result {
+    max-width: 980px;
+    margin: 0 auto;
+    width: 100%;
+  }
+  .result-split {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+  .result .outcome {
+    font-size: 4rem;
+  }
+  .result .totals b {
+    font-size: 3.2rem;
+  }
+  .result .totals small {
+    font-size: 1rem;
+  }
+  .result .rounds td {
+    padding: 12px;
+    font-size: 1.05rem;
+  }
+
+  /* 내 정보: 왼쪽 신상 · 오른쪽 그래프, 업적은 격자 */
+  .profile-grid {
+    display: grid;
+    grid-template-columns: 380px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .profile .chart svg {
+    max-width: 440px;
+    margin: 0 auto;
+  }
+  .achievements {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 12px;
+  }
+
+  /* 연습: 위에 상대·랜덤, 아래 카테고리 3열 */
+  .practice-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    align-items: stretch;
+  }
+  .practice-top .btn.big {
+    padding: 0 18px;
+  }
+  .practice-cats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+  .practice-games {
+    grid-template-columns: 1fr;
+  }
+
+  /* 게임 설명: 카드 격자 */
+  .rule-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+    margin-top: 8px;
+  }
+
+  /* 게임 중: 집중해야 하니 너무 넓히지 않고 가운데에 크게 */
+  .match {
+    max-width: 720px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .match .prompt {
+    font-size: 3.2rem;
+  }
+  .match .prompt.stroop,
+  .match .prompt.huge {
+    font-size: 5.5rem;
+  }
+  .match .choice {
+    min-height: 100px;
+    font-size: 2rem;
+  }
+  .match .player .score {
+    font-size: 2.2rem;
+  }
+
+  /* 설정·대기·업데이트 안내 같은 단순 화면은 좁게 가운데 */
+  .narrow {
+    max-width: 560px;
+    width: 100%;
+    margin: 0 auto;
+  }
+}
+
+/* PC(마우스) 상단 메뉴: 화면 끝까지 배경을 깔고, 왼쪽에 로고 */
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .tabs {
+    width: auto;
+    margin: 0;
+    padding: 12px 0;
+    align-items: center;
+    justify-content: flex-end;
+    border-bottom: 0;
+    box-shadow: 0 0 0 100vmax #14122bf2;
+    clip-path: inset(0 -100vmax);
+  }
+  /* 아래 구분선도 화면 끝까지 */
+  .tabs::after {
+    content: "";
+    position: absolute;
+    left: -100vmax;
+    right: -100vmax;
+    bottom: 0;
+    height: 1px;
+    background: var(--line);
+  }
+  .nav-brand {
+    display: block;
+    margin-right: auto;
+    font-weight: 800;
+    font-size: 1.15rem;
+    letter-spacing: -0.01em;
+  }
+}

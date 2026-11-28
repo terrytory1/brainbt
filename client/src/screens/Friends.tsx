@@ -55,120 +55,136 @@ export function Friends({ game }: { game: Game }) {
     <main className="screen">
       <h2 className="screen-title">친구</h2>
 
-      <section className="card">
-        <div className="friend-code">
-          <span className="muted-inline">내 친구 코드</span>
-          <b className="code">{user?.friendCode ?? '······'}</b>
-          <button className="btn small" onClick={copyCode}>
-            복사
-          </button>
-        </div>
-        <form
-          className="join"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void add();
-          }}
-        >
-          <input
-            value={code}
-            placeholder="친구 코드 6자리"
-            maxLength={6}
-            autoCapitalize="characters"
-            aria-label="친구 코드"
-            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-          />
-          <button className="btn" disabled={busy || code.length < 6}>
-            추가
-          </button>
-        </form>
-      </section>
+      <div className="split friends-split">
+        <div className="split-main">
+          <section className="card">
+            <div className="friend-code">
+              <span className="muted-inline">내 친구 코드</span>
+              <b className="code">{user?.friendCode ?? '······'}</b>
+              <button className="btn small" onClick={copyCode}>
+                복사
+              </button>
+            </div>
+            <form
+              className="join"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void add();
+              }}
+            >
+              <input
+                value={code}
+                placeholder="친구 코드 6자리"
+                maxLength={6}
+                autoCapitalize="characters"
+                aria-label="친구 코드"
+                onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+              />
+              <button className="btn" disabled={busy || code.length < 6}>
+                추가
+              </button>
+            </form>
+          </section>
 
-      {!social && <div className="spinner" aria-label="불러오는 중" />}
+          {!social && <div className="spinner" aria-label="불러오는 중" />}
 
-      {social && (
-        <>
-          <h3 className="section-title">친구 {social.friends.length}명</h3>
-          {social.friends.length === 0 && <p className="muted">친구 코드를 주고받아 친구를 추가해 보세요</p>}
-          <ul className="friend-list">
-            {social.friends.map((f) => (
-              <li key={f.id} className="friend">
-                <div className="friend-info">
-                  <span className={`online-dot ${f.online ? 'on' : ''}`} aria-label={f.online ? '접속 중' : '오프라인'} />
-                  <div>
-                    <PlayerName nickname={f.nickname} title={f.title} />
-                    <div className="muted-inline small-text">
-                      <TierBadge tier={f.tier} /> · 나와 {f.wins}승 {f.losses}패{f.draws ? ` ${f.draws}무` : ''}
+          {social && (
+            <>
+              <h3 className="section-title">친구 {social.friends.length}명</h3>
+              {social.friends.length === 0 && <p className="muted">친구 코드를 주고받아 친구를 추가해 보세요</p>}
+              <ul className="friend-list">
+                {social.friends.map((f) => (
+                  <li key={f.id} className="friend">
+                    <div className="friend-info">
+                      <span
+                        className={`online-dot ${f.online ? 'on' : ''}`}
+                        aria-label={f.online ? '접속 중' : '오프라인'}
+                      />
+                      <div>
+                        <PlayerName nickname={f.nickname} title={f.title} />
+                        <div className="muted-inline small-text">
+                          <TierBadge tier={f.tier} /> · 나와 {f.wins}승 {f.losses}패{f.draws ? ` ${f.draws}무` : ''}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
-                <div className="friend-actions">
-                  <button className="btn small primary" disabled={!f.online} onClick={() => game.inviteFriend(f.id)}>
-                    {f.online ? '대전' : '오프라인'}
-                  </button>
-                  <button className="btn small" onClick={() => game.createChallenge(f.id)}>
-                    도전장
-                  </button>
-                  <button className="icon-btn small" aria-label={`${f.nickname} 삭제`} onClick={() => remove(f)}>
-                    ✕
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
+                    <div className="friend-actions">
+                      <button
+                        className="btn small primary"
+                        disabled={!f.online}
+                        onClick={() => game.inviteFriend(f.id)}
+                      >
+                        {f.online ? '대전' : '오프라인'}
+                      </button>
+                      <button className="btn small" onClick={() => game.createChallenge(f.id)}>
+                        도전장
+                      </button>
+                      <button className="icon-btn small" aria-label={`${f.nickname} 삭제`} onClick={() => remove(f)}>
+                        ✕
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+        <aside className="split-side">
+          {social && (
+            <>
+              <h3 className="section-title">받은 도전장</h3>
+              {social.received.length === 0 && <p className="muted">아직 없어요</p>}
+              <ul className="challenge-list">
+                {social.received.map((c) => (
+                  <li key={c.id} className="challenge">
+                    <div>
+                      <b>{c.from.nickname}</b> · {c.score}점
+                      <div className="muted-inline small-text">
+                        {c.games.map((g) => GAMES[g].name).join(' · ')} · {timeAgo(c.createdAt)}
+                      </div>
+                    </div>
+                    {c.myAttempt ? (
+                      <span className={`result-chip ${c.myAttempt.won ? 'win' : 'lose'}`}>
+                        {c.myAttempt.score}점 {c.myAttempt.won ? '승' : '패'}
+                      </span>
+                    ) : (
+                      <button className="btn small primary" onClick={() => game.acceptChallenge(c.id)}>
+                        도전
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
 
-          <h3 className="section-title">받은 도전장</h3>
-          {social.received.length === 0 && <p className="muted">아직 없어요</p>}
-          <ul className="challenge-list">
-            {social.received.map((c) => (
-              <li key={c.id} className="challenge">
-                <div>
-                  <b>{c.from.nickname}</b> · {c.score}점
-                  <div className="muted-inline small-text">
-                    {c.games.map((g) => GAMES[g].name).join(' · ')} · {timeAgo(c.createdAt)}
-                  </div>
-                </div>
-                {c.myAttempt ? (
-                  <span className={`result-chip ${c.myAttempt.won ? 'win' : 'lose'}`}>
-                    {c.myAttempt.score}점 {c.myAttempt.won ? '승' : '패'}
-                  </span>
-                ) : (
-                  <button className="btn small primary" onClick={() => game.acceptChallenge(c.id)}>
-                    도전
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-
-          <h3 className="section-title">보낸 도전장</h3>
-          {social.sent.length === 0 && <p className="muted">대전 탭이나 친구 옆 [도전장]으로 만들 수 있어요</p>}
-          <ul className="challenge-list">
-            {social.sent.map((c) => (
-              <li key={c.id} className="challenge">
-                <div>
-                  {c.to ? (
-                    <>
-                      <b>{c.to.nickname}</b>에게
-                    </>
-                  ) : (
-                    '공개 도전장'
-                  )}{' '}
-                  · 내 기록 {c.score}점
-                  <div className="muted-inline small-text">
-                    {c.attempts.length === 0
-                      ? `아직 도전한 사람이 없어요 · ${timeAgo(c.createdAt)}`
-                      : c.attempts.map((a) => `${a.nickname} ${a.score}${a.won ? '(승)' : '(패)'}`).join(', ')}
-                  </div>
-                </div>
-                <button className="btn small" onClick={() => shareChallenge(c)}>
-                  공유
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+              <h3 className="section-title">보낸 도전장</h3>
+              {social.sent.length === 0 && <p className="muted">대전 탭이나 친구 옆 [도전장]으로 만들 수 있어요</p>}
+              <ul className="challenge-list">
+                {social.sent.map((c) => (
+                  <li key={c.id} className="challenge">
+                    <div>
+                      {c.to ? (
+                        <>
+                          <b>{c.to.nickname}</b>에게
+                        </>
+                      ) : (
+                        '공개 도전장'
+                      )}{' '}
+                      · 내 기록 {c.score}점
+                      <div className="muted-inline small-text">
+                        {c.attempts.length === 0
+                          ? `아직 도전한 사람이 없어요 · ${timeAgo(c.createdAt)}`
+                          : c.attempts.map((a) => `${a.nickname} ${a.score}${a.won ? '(승)' : '(패)'}`).join(', ')}
+                      </div>
+                    </div>
+                    <button className="btn small" onClick={() => shareChallenge(c)}>
+                      공유
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </aside>
+      </div>
     </main>
   );
 }

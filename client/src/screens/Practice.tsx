@@ -52,46 +52,50 @@ export function Practice({ game, openOverlay }: { game: Game; openOverlay: (o: O
       </div>
       <p className="muted small-text left">랭크·미션·전적에는 들어가지 않아요. 능력치와 경험치(+10)는 쌓여요.</p>
 
-      <div className="segmented" role="radiogroup" aria-label="연습 상대">
-        {OPPONENTS.map((o) => (
-          <button
-            key={o.id}
-            role="radio"
-            aria-checked={opponent === o.id}
-            className={opponent === o.id ? 'on' : ''}
-            onClick={() => pick(o.id)}
-          >
-            {o.label}
-          </button>
-        ))}
+      <div className="practice-top">
+        <div className="segmented" role="radiogroup" aria-label="연습 상대">
+          {OPPONENTS.map((o) => (
+            <button
+              key={o.id}
+              role="radio"
+              aria-checked={opponent === o.id}
+              className={opponent === o.id ? 'on' : ''}
+              onClick={() => pick(o.id)}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+
+        <button className="btn primary big" disabled={disabled} onClick={() => start()}>
+          랜덤 3라운드
+        </button>
       </div>
 
-      <button className="btn primary big" disabled={disabled} onClick={() => start()}>
-        랜덤 3라운드
-      </button>
-
-      {Object.values(CATEGORIES).map((cat) => (
-        <section key={cat.name} className="practice-group">
-          <h3 className="section-title">{cat.name}</h3>
-          <div className="practice-games">
-            {cat.games.map((g) => (
-              <button key={g} className="practice-game" disabled={disabled} onClick={() => start(g)}>
-                <b>{GAMES[g].name}</b>
-                <small>{GAMES[g].instruction}</small>
-                <span className="ability">
-                  {abilities[g] !== undefined ? (
-                    <>
-                      능력치 <b>{abilities[g]}</b>
-                    </>
-                  ) : (
-                    '아직 안 해봤어요'
-                  )}
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-      ))}
+      <div className="practice-cats">
+        {Object.values(CATEGORIES).map((cat) => (
+          <section key={cat.name} className="practice-group">
+            <h3 className="section-title">{cat.name}</h3>
+            <div className="practice-games">
+              {cat.games.map((g) => (
+                <button key={g} className="practice-game" disabled={disabled} onClick={() => start(g)}>
+                  <b>{GAMES[g].name}</b>
+                  <small>{GAMES[g].instruction}</small>
+                  <span className="ability">
+                    {abilities[g] !== undefined ? (
+                      <>
+                        능력치 <b>{abilities[g]}</b>
+                      </>
+                    ) : (
+                      '아직 안 해봤어요'
+                    )}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
     </main>
   );
 }

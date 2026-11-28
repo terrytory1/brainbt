@@ -1,4 +1,19 @@
 import { useSyncExternalStore } from 'react';
+
+/** 넓은 화면 레이아웃 기준 (screens.css 의 @media (min-width: 900px) 와 같은 값) */
+const WIDE_QUERY = '(min-width: 900px)';
+
+/** 넓은 화면에서만 보여줄 내용(사이드 패널 등)을 고를 때 */
+export function useIsWide(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const mq = window.matchMedia(WIDE_QUERY);
+      mq.addEventListener('change', cb);
+      return () => mq.removeEventListener('change', cb);
+    },
+    () => window.matchMedia(WIDE_QUERY).matches,
+  );
+}
 import { TIERS, playerLevel, type TierId } from '@brain/shared';
 import { getSettings, subscribeSettings } from './storage';
 

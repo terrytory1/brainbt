@@ -7,7 +7,7 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
   const s = useSettings();
 
   return (
-    <main className="screen">
+    <main className="screen narrow">
       <div className="screen-head">
         <button className="icon-btn" aria-label="뒤로" onClick={onClose}>
           ←

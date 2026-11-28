@@ -92,102 +92,112 @@ export function Result({ game, match }: { game: Game; match: MatchState }) {
       )}
       {oppInfo?.isGhost && <p className="muted">👻 {oppInfo.nickname}님의 기록과 대결했어요</p>}
 
-      <section className="card">
-        <div className="totals">
-          <div>
-            <small>{name(me)}</small>
-            <b>{end.totals[me] ?? 0}</b>
-          </div>
-          {!solo && (
-            <>
-              <span className="vs">:</span>
+      <div className="split result-split">
+        <div className="split-main">
+          <section className="card">
+            <div className="totals">
               <div>
-                <small>{name(opp)}</small>
-                <b>{end.totals[opp] ?? 0}</b>
+                <small>{name(me)}</small>
+                <b>{end.totals[me] ?? 0}</b>
               </div>
-            </>
-          )}
-        </div>
-        {match.history.length > 0 && (
-          <table className="rounds">
-            <tbody>
-              {match.history.map((h) => (
-                <tr key={h.round}>
-                  <td>{GAMES[h.game].name}</td>
-                  <td className={solo || h.roundScores[me] >= h.roundScores[opp] ? 'hi' : ''}>{h.roundScores[me]}</td>
-                  {!solo && <td className={h.roundScores[opp] >= h.roundScores[me] ? 'hi' : ''}>{h.roundScores[opp]}</td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-
-      {r && (
-        <section className="card rewards">
-          {ratingDelta !== 0 && (
-            <p>
-              랭크 {r.ratingBefore} → <b>{r.ratingAfter}</b>{' '}
-              <span className={ratingDelta > 0 ? 'up' : 'down'}>
-                ({ratingDelta > 0 ? '+' : ''}
-                {ratingDelta})
-              </span>
-              {tierBefore && tierAfter && tierBefore.id !== tierAfter.id && (
-                <span className="tier-change">
-                  {' '}
-                  {tierBefore.name} → {tierAfter.name} {r.ratingAfter > r.ratingBefore ? '승급! 🎉' : '강등'}
-                </span>
+              {!solo && (
+                <>
+                  <span className="vs">:</span>
+                  <div>
+                    <small>{name(opp)}</small>
+                    <b>{end.totals[opp] ?? 0}</b>
+                  </div>
+                </>
               )}
-            </p>
+            </div>
+            {match.history.length > 0 && (
+              <table className="rounds">
+                <tbody>
+                  {match.history.map((h) => (
+                    <tr key={h.round}>
+                      <td>{GAMES[h.game].name}</td>
+                      <td className={solo || h.roundScores[me] >= h.roundScores[opp] ? 'hi' : ''}>
+                        {h.roundScores[me]}
+                      </td>
+                      {!solo && (
+                        <td className={h.roundScores[opp] >= h.roundScores[me] ? 'hi' : ''}>{h.roundScores[opp]}</td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </div>
+
+        <div className="split-side">
+          {r && (
+            <section className="card rewards">
+              {ratingDelta !== 0 && (
+                <p>
+                  랭크 {r.ratingBefore} → <b>{r.ratingAfter}</b>{' '}
+                  <span className={ratingDelta > 0 ? 'up' : 'down'}>
+                    ({ratingDelta > 0 ? '+' : ''}
+                    {ratingDelta})
+                  </span>
+                  {tierBefore && tierAfter && tierBefore.id !== tierAfter.id && (
+                    <span className="tier-change">
+                      {' '}
+                      {tierBefore.name} → {tierAfter.name} {r.ratingAfter > r.ratingBefore ? '승급! 🎉' : '강등'}
+                    </span>
+                  )}
+                </p>
+              )}
+              <p>
+                +{r.xpAfter - r.xpBefore} XP
+                {levelAfter > levelBefore && <b className="up"> · 레벨 업! Lv.{levelAfter} 🎉</b>}
+              </p>
+              {r.missionsCompleted.map((id) => (
+                <p key={id}>✅ 미션 완료: {missionById(id)?.text}</p>
+              ))}
+              {r.achievementsUnlocked.map((id) => (
+                <p key={id}>
+                  🏅 업적 달성: <b>{achievementById(id)?.name}</b>{' '}
+                  <span className="muted-inline small-text">(내 정보에서 칭호로 달 수 있어요)</span>
+                </p>
+              ))}
+            </section>
           )}
-          <p>
-            +{r.xpAfter - r.xpBefore} XP
-            {levelAfter > levelBefore && <b className="up"> · 레벨 업! Lv.{levelAfter} 🎉</b>}
-          </p>
-          {r.missionsCompleted.map((id) => (
-            <p key={id}>✅ 미션 완료: {missionById(id)?.text}</p>
-          ))}
-          {r.achievementsUnlocked.map((id) => (
-            <p key={id}>
-              🏅 업적 달성: <b>{achievementById(id)?.name}</b>{' '}
-              <span className="muted-inline small-text">(내 정보에서 칭호로 달 수 있어요)</span>
-            </p>
-          ))}
-        </section>
-      )}
 
-      {mode === 'challenge-record' && r?.challengeId && (
-        <section className="card invite">
-          <p>
-            도전장을 만들었어요! 링크를 보내면 친구가 <b>똑같은 문제</b>로 이 기록에 도전해요.
-          </p>
-          <button className="btn primary" onClick={shareChallenge}>
-            도전장 링크 보내기
-          </button>
-        </section>
-      )}
+          {mode === 'challenge-record' && r?.challengeId && (
+            <section className="card invite">
+              <p>
+                도전장을 만들었어요! 링크를 보내면 친구가 <b>똑같은 문제</b>로 이 기록에 도전해요.
+              </p>
+              <button className="btn primary" onClick={shareChallenge}>
+                도전장 링크 보내기
+              </button>
+            </section>
+          )}
 
-      <div className="actions">
-        {canRematch && (
-          <button className="btn primary big" disabled={iRequested} onClick={game.requestRematch}>
-            {soloPractice
-              ? '다시 하기'
-              : iRequested
-                ? '상대 응답 기다리는 중…'
-                : oppRequested
-                  ? '재대결 수락!'
-                  : '재대결'}
-          </button>
-        )}
-        {oppRequested && !iRequested && <p className="muted">상대가 재대결을 원해요</p>}
-        {!soloPractice && (solo ? end.reason === 'complete' : true) && (
-          <button className="btn" disabled={sharing} onClick={share}>
-            {sharing ? '이미지 만드는 중…' : '📸 결과 공유하기'}
-          </button>
-        )}
-        <button className="btn ghost" onClick={game.leaveMatch}>
-          홈으로
-        </button>
+          <div className="actions">
+            {canRematch && (
+              <button className="btn primary big" disabled={iRequested} onClick={game.requestRematch}>
+                {soloPractice
+                  ? '다시 하기'
+                  : iRequested
+                    ? '상대 응답 기다리는 중…'
+                    : oppRequested
+                      ? '재대결 수락!'
+                      : '재대결'}
+              </button>
+            )}
+            {oppRequested && !iRequested && <p className="muted">상대가 재대결을 원해요</p>}
+            {!soloPractice && (solo ? end.reason === 'complete' : true) && (
+              <button className="btn" disabled={sharing} onClick={share}>
+                {sharing ? '이미지 만드는 중…' : '📸 결과 공유하기'}
+              </button>
+            )}
+            <button className="btn ghost" onClick={game.leaveMatch}>
+              홈으로
+            </button>
+          </div>
+        </div>
       </div>
     </main>
   );

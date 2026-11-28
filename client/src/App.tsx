@@ -70,6 +70,9 @@ export function App() {
     screen = (
       <>
         <nav className="tabs" aria-label="메뉴">
+          <span className="nav-brand" aria-hidden>
+            ⚡ 두뇌 배틀
+          </span>
           {TABS.map((t) => (
             <button
               key={t.id}

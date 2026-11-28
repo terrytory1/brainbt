@@ -50,76 +50,87 @@ export function ProfileScreen({ game, openOverlay }: { game: Game; openOverlay: 
         </button>
       </div>
 
-      <section className="card">
-        <form
-          className="join"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (nickname.trim() && nickname !== u.nickname) void update({ nickname });
-          }}
-        >
-          <input value={nickname} maxLength={NICKNAME_MAX} aria-label="닉네임" onChange={(e) => setNickname(e.target.value)} />
-          <button className="btn" disabled={!nickname.trim() || nickname === u.nickname}>
-            저장
-          </button>
-        </form>
-        <label className="field-row">
-          <span>칭호</span>
-          <select value={u.title ?? ''} onChange={(e) => void update({ title: e.target.value || null })}>
-            <option value="">없음</option>
-            {titles.map((a) => (
-              <option key={a.id} value={a.name}>
-                {a.name}
-              </option>
+      <div className="profile-grid">
+        <div className="profile-col">
+          <section className="card">
+            <form
+              className="join"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (nickname.trim() && nickname !== u.nickname) void update({ nickname });
+              }}
+            >
+              <input
+                value={nickname}
+                maxLength={NICKNAME_MAX}
+                aria-label="닉네임"
+                onChange={(e) => setNickname(e.target.value)}
+              />
+              <button className="btn" disabled={!nickname.trim() || nickname === u.nickname}>
+                저장
+              </button>
+            </form>
+            <label className="field-row">
+              <span>칭호</span>
+              <select value={u.title ?? ''} onChange={(e) => void update({ title: e.target.value || null })}>
+                <option value="">없음</option>
+                {titles.map((a) => (
+                  <option key={a.id} value={a.name}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <LevelBar xp={u.xp} />
+          </section>
+
+          <section className="card tier-card">
+            <div className="tier-big" style={{ color: tierFor(u.rating).color }}>
+              {tierFor(u.rating).name}
+            </div>
+            <div className="rating">{u.rating}</div>
+            <p className="muted small-text">
+              {seasonName(profile.season)} · {profile.seasonPlays}판 · 최고 {profile.bestRating}
+              {profile.lastSeason && (
+                <>
+                  <br />
+                  지난 시즌 {seasonName(profile.lastSeason.season)}:{' '}
+                  <TierBadge tier={tierFor(profile.lastSeason.rating).id} rating={profile.lastSeason.rating} />
+                </>
+              )}
+            </p>
+          </section>
+
+          <section className="stats">
+            {[
+              ['판수', profile.plays],
+              ['승률', `${winRate}%`],
+              ['최고 연승', profile.bestWinStreak],
+              ['연속 출석', `${u.dayStreak}일`],
+            ].map(([label, value]) => (
+              <div key={label} className="stat">
+                <b>{value}</b>
+                <small>{label}</small>
+              </div>
             ))}
-          </select>
-        </label>
-        <LevelBar xp={u.xp} />
-      </section>
-
-      <section className="card tier-card">
-        <div className="tier-big" style={{ color: tierFor(u.rating).color }}>
-          {tierFor(u.rating).name}
+          </section>
         </div>
-        <div className="rating">{u.rating}</div>
-        <p className="muted small-text">
-          {seasonName(profile.season)} · {profile.seasonPlays}판 · 최고 {profile.bestRating}
-          {profile.lastSeason && (
-            <>
-              <br />
-              지난 시즌 {seasonName(profile.lastSeason.season)}: <TierBadge tier={tierFor(profile.lastSeason.rating).id} rating={profile.lastSeason.rating} />
-            </>
-          )}
-        </p>
-      </section>
+        <div className="profile-col">
+          <section className="card">
+            <h3>게임별 능력치</h3>
+            {Object.keys(profile.abilities).length === 0 ? (
+              <p className="muted">게임을 하면 능력치가 쌓여요</p>
+            ) : (
+              <AbilityRadar abilities={profile.abilities} />
+            )}
+          </section>
 
-      <section className="stats">
-        {[
-          ['판수', profile.plays],
-          ['승률', `${winRate}%`],
-          ['최고 연승', profile.bestWinStreak],
-          ['연속 출석', `${u.dayStreak}일`],
-        ].map(([label, value]) => (
-          <div key={label} className="stat">
-            <b>{value}</b>
-            <small>{label}</small>
-          </div>
-        ))}
-      </section>
-
-      <section className="card">
-        <h3>게임별 능력치</h3>
-        {Object.keys(profile.abilities).length === 0 ? (
-          <p className="muted">게임을 하면 능력치가 쌓여요</p>
-        ) : (
-          <AbilityRadar abilities={profile.abilities} />
-        )}
-      </section>
-
-      <section className="card">
-        <h3>전체 능력치 변화</h3>
-        <AbilityHistory history={profile.history} />
-      </section>
+          <section className="card">
+            <h3>전체 능력치 변화</h3>
+            <AbilityHistory history={profile.history} />
+          </section>
+        </div>
+      </div>
 
       <section className="card">
         <h3>

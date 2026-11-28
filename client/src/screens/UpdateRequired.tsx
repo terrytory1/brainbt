@@ -10,7 +10,7 @@ export function UpdateRequired() {
   const storeUrl = STORE_URL[PLATFORM];
   return (
     <div className="app">
-      <main className="screen waiting">
+      <main className="screen waiting narrow">
         <div className="logo">⬆️</div>
         <h2>업데이트가 필요해요</h2>
         <p className="muted">새 버전이 나왔어요. 최신 버전으로 업데이트한 뒤 다시 대결해 주세요.</p>

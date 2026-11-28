@@ -30,7 +30,7 @@ export function Waiting({
   };
 
   return (
-    <main className="screen waiting">
+    <main className="screen waiting narrow">
       <div className="spinner" aria-hidden />
       <h2>{title}</h2>
       {hint && <p className="muted">{hint}</p>}
