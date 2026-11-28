@@ -30,6 +30,11 @@ primary_region = "nrt" # 도쿄
     path = "/health"
     timeout = "3s"
 
+# 계정/전적 DB(SQLite) 저장용 영구 디스크. 처음 한 번: fly volumes create brain_data --region nrt --size 1
+[mounts]
+  source = "brain_data"
+  destination = "/data"
+
 [[vm]]
   size = "shared-cpu-1x"
   memory = "256mb"

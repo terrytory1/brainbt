@@ -1,4 +1,5 @@
 import type { GameId } from './games';
+import type { TierId } from './progression';
 
 /**
  * 클라이언트-서버 호환 버전. 아래 중 하나라도 바뀌면 올린다.
@@ -6,10 +7,10 @@ import type { GameId } from './games';
  * - 문제 생성 규칙 (같은 시드 → 같은 문제가 깨지므로, 다른 버전끼리는 매칭하지 않는다)
  * - 점수 규칙
  */
-export const PROTOCOL_VERSION = 2; // v2: 미니게임 4종 추가 (방향 판단, 규칙 전환, 개수 세기, 기억 비교)
+export const PROTOCOL_VERSION = 3; // v3: 계정, 랭크, 친구, 도전장, 재접속
 
 /** 서버가 받아주는 가장 오래된 클라이언트 버전. 이보다 낮으면 업데이트 요구 */
-export const MIN_PROTOCOL_VERSION = 2; // v1 은 새 게임을 그릴 수 없음 (아직 출시 전이라 바로 올림)
+export const MIN_PROTOCOL_VERSION = 3;
 
 export type Platform = 'web' | 'ios' | 'android';
 
@@ -18,19 +19,136 @@ export interface ClientHello {
   protocol: number;
   platform: Platform;
   appVersion: string;
+  /** 게스트 계정 토큰. 없으면 서버가 새 계정을 만들어 session 으로 돌려준다 */
+  token?: string;
 }
 
 /** 버전이 낮아 접속이 거부될 때 connect_error 의 message */
 export const UPDATE_REQUIRED = 'update_required';
 
+// ───────────── 계정 ─────────────
+
+export interface UserSummary {
+  id: string;
+  nickname: string;
+  friendCode: string;
+  title: string | null;
+  rating: number;
+  tier: TierId;
+  xp: number;
+  dayStreak: number;
+}
+
+export interface Session {
+  user: UserSummary;
+  /** 새로 만든 계정이면 토큰을 내려준다 (기기에 저장) */
+  token?: string;
+  /** 진행 중이던 매치에 다시 붙었는지 */
+  resumed: boolean;
+}
+
+export interface MissionState {
+  id: string;
+  text: string;
+  target: number;
+  progress: number;
+  done: boolean;
+}
+
+export interface Profile {
+  user: UserSummary;
+  season: string;
+  seasonPlays: number;
+  bestRating: number;
+  lastSeason: { season: string; rating: number } | null;
+  plays: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  bestWinStreak: number;
+  abilities: Partial<Record<GameId, number>>;
+  /** 최근 날짜별 전체 능력치 (오래된 것 → 최근) */
+  history: { date: string; overall: number }[];
+  achievements: { id: string; unlockedAt: number }[];
+  missions: MissionState[];
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  id: string;
+  nickname: string;
+  title: string | null;
+  rating: number;
+  tier: TierId;
+}
+
+export interface Leaderboard {
+  season: string;
+  entries: LeaderboardEntry[];
+  me: LeaderboardEntry | null;
+}
+
+// ───────────── 친구 · 도전장 ─────────────
+
+export interface FriendInfo {
+  id: string;
+  nickname: string;
+  title: string | null;
+  tier: TierId;
+  online: boolean;
+  /** 나와의 상대 전적 */
+  wins: number;
+  losses: number;
+  draws: number;
+}
+
+export interface ChallengeInfo {
+  id: string;
+  from: { id: string; nickname: string; title: string | null };
+  /** 받는 사람이 정해진 도전장이면 그 친구 */
+  to: { id: string; nickname: string } | null;
+  score: number;
+  games: GameId[];
+  createdAt: number;
+  /** 내가 이미 도전했으면 결과 */
+  myAttempt: { score: number; won: boolean } | null;
+  /** 내가 보낸 도전장이면 도전한 사람들 결과 */
+  attempts: { nickname: string; score: number; won: boolean }[];
+}
+
+export interface SocialState {
+  friends: FriendInfo[];
+  received: ChallengeInfo[];
+  sent: ChallengeInfo[];
+}
+
+// ───────────── 매치 ─────────────
+
+export type MatchMode =
+  /** 빠른 대전 (레이팅 변동) */
+  | 'ranked'
+  /** 친구 방 */
+  | 'friendly'
+  /** 봇 연습 */
+  | 'practice'
+  /** 도전장 기록하기 (혼자 플레이) */
+  | 'challenge-record'
+  /** 도전장 받기 (상대 기록과 대결) */
+  | 'challenge';
+
 export interface PlayerInfo {
   id: string;
   nickname: string;
+  title?: string | null;
+  tier?: TierId;
   isBot?: boolean;
+  /** 녹화된 기록으로 움직이는 상대 */
+  isGhost?: boolean;
 }
 
 export interface MatchStart {
   matchId: string;
+  mode: MatchMode;
   /** 내 플레이어 id */
   you: string;
   players: PlayerInfo[];
@@ -42,7 +160,7 @@ export interface RoundStart {
   game: GameId;
   /** 이 시드로 양쪽이 같은 문제를 받는다 */
   seed: number;
-  /** 수신 시점 기준 시작까지 남은 시간 (서버/클라 시계 차이에 영향 없음) */
+  /** 수신 시점 기준 시작까지 남은 시간. 재접속 시 이미 시작했으면 음수 */
   startsInMs: number;
   durationMs: number;
 }
@@ -85,18 +203,57 @@ export interface MatchEnd {
   reason: 'complete' | 'forfeit';
 }
 
+/** 매치가 끝난 뒤 개인에게 보내는 보상 */
+export interface MatchRewards {
+  ratingBefore: number;
+  ratingAfter: number;
+  xpBefore: number;
+  xpAfter: number;
+  missionsCompleted: string[];
+  achievementsUnlocked: string[];
+  /** 도전장 기록 모드: 공유할 도전장 id */
+  challengeId?: string;
+}
+
+/** 재접속했을 때 지금 상태를 한 번에 */
+export interface MatchResume {
+  start: MatchStart;
+  history: RoundEnd[];
+  round: RoundStart | null;
+  phase: 'round' | 'between' | 'done';
+  myQ: number;
+  scores: Record<string, number>;
+  myCombo: number;
+  matchEnd: MatchEnd | null;
+}
+
+export interface EmoteMsg {
+  from: string;
+  emote: number;
+}
+
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 export type Ack<T> = (res: T) => void;
 
 export interface ServerToClientEvents {
+  session: (s: Session) => void;
   'match:start': (m: MatchStart) => void;
+  'match:resume': (m: MatchResume) => void;
   'round:start': (r: RoundStart) => void;
   'answer:result': (r: AnswerResult) => void;
   'score:update': (s: ScoreUpdate) => void;
   'round:end': (r: RoundEnd) => void;
   'match:end': (m: MatchEnd) => void;
+  'match:rewards': (r: MatchRewards) => void;
   'rematch:status': (s: { requested: string[] }) => void;
   'opponent:left': () => void;
+  /** 상대 연결이 잠깐 끊김 / 다시 붙음 */
+  'opponent:connection': (s: { connected: boolean }) => void;
+  emote: (e: EmoteMsg) => void;
+  /** 친구가 방에 초대 */
+  'invite:received': (i: { from: { id: string; nickname: string }; code: string }) => void;
+  /** 친구 목록/도전장이 바뀜 (다시 불러오기) */
+  'social:changed': () => void;
 }
 
 export interface ClientToServerEvents {
@@ -108,8 +265,24 @@ export interface ClientToServerEvents {
   /** 연습 모드: 바로 봇과 대전 */
   'bot:start': (p: { nickname: string; skill: BotSkill }, ack: Ack<Result>) => void;
   answer: (a: AnswerMsg) => void;
+  emote: (emote: number) => void;
   'rematch:request': () => void;
   'match:leave': () => void;
+
+  'profile:get': (ack: Ack<Result<{ profile: Profile }>>) => void;
+  'profile:update': (p: { nickname?: string; title?: string | null }, ack: Ack<Result<{ user: UserSummary }>>) => void;
+  'leaderboard:get': (ack: Ack<Result<{ leaderboard: Leaderboard }>>) => void;
+
+  'social:get': (ack: Ack<Result<{ social: SocialState }>>) => void;
+  'friend:add': (code: string, ack: Ack<Result<{ friend: FriendInfo }>>) => void;
+  'friend:remove': (id: string, ack: Ack<Result>) => void;
+  /** 친구를 방으로 초대: 방이 만들어지고 초대가 전달된다 */
+  'friend:invite': (id: string, ack: Ack<Result<{ code: string }>>) => void;
+
+  /** 도전장 만들기: 혼자 한 판 하고 그 기록이 도전장이 된다 */
+  'challenge:create': (p: { to?: string }, ack: Ack<Result>) => void;
+  'challenge:get': (id: string, ack: Ack<Result<{ challenge: ChallengeInfo }>>) => void;
+  'challenge:accept': (id: string, ack: Ack<Result>) => void;
 }
 
 export const BOT_SKILLS = ['easy', 'normal', 'hard'] as const;
@@ -118,6 +291,6 @@ export type BotSkill = (typeof BOT_SKILLS)[number];
 export const NICKNAME_MAX = 12;
 
 export function sanitizeNickname(raw: unknown): string {
-  const s = typeof raw === 'string' ? raw.trim().slice(0, NICKNAME_MAX) : '';
+  const s = typeof raw === 'string' ? raw.trim().replace(/\s+/g, ' ').slice(0, NICKNAME_MAX) : '';
   return s || '플레이어';
 }

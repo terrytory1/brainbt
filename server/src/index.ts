@@ -8,6 +8,8 @@ const port = Number(process.env.PORT ?? 3001);
 
 const server = createGameServer({
   clientDist: path.resolve(here, '../../client/dist'),
+  // 계정/전적 DB. 호스팅에서는 영구 디스크(볼륨) 경로로 지정할 것
+  dbFile: process.env.DB_PATH ?? path.resolve(here, '../../data/brain.db'),
   // 호스팅 서비스(Fly.io, Railway 등)는 앞단 프록시를 거치므로 운영에서는 TRUST_PROXY=1
   trustProxy: process.env.TRUST_PROXY === '1',
 });

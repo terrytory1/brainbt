@@ -3,3 +3,4 @@ export * from './expr';
 export * from './games';
 export * from './rules';
 export * from './protocol';
+export * from './progression';

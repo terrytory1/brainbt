@@ -1,4 +1,4 @@
-import { levelFor, type BotSkill, type GameId, type Question } from '@brain/shared';
+import { GAMES, levelFor, type BotSkill, type GameId, type Question } from '@brain/shared';
 
 /** speed: 반응시간 배수 (작을수록 빠름), accuracy: 기본 정답률 */
 const PROFILE: Record<BotSkill, { speed: number; accuracy: number }> = {
@@ -7,16 +7,6 @@ const PROFILE: Record<BotSkill, { speed: number; accuracy: number }> = {
   hard: { speed: 0.72, accuracy: 0.94 },
 };
 
-/** 게임별 기본 반응시간(ms). 사람 기준 평균 정도 */
-const BASE_MS: Record<GameId, number> = {
-  math: 1150,
-  compare: 1350,
-  stroop: 850,
-  flanker: 650,
-  switch: 950,
-  count: 1700,
-  nback: 800,
-};
 
 const NAMES = ['번개봇', '계산봇', '집중봇', '두뇌봇', '반짝봇'];
 
@@ -42,7 +32,7 @@ export function botThink(
 ): BotMove {
   const p = PROFILE[skill];
   const level = levelFor(q);
-  const delayMs = Math.round(BASE_MS[game] * p.speed * (1 + level * 0.12) * (0.7 + rand() * 0.7));
+  const delayMs = Math.round(GAMES[game].paceMs * p.speed * (1 + level * 0.12) * (0.7 + rand() * 0.7));
   const accuracy = Math.max(0.5, p.accuracy - level * 0.03);
 
   let choice = question.answer;

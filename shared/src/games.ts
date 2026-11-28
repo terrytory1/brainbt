@@ -96,14 +96,83 @@ export const CATEGORIES: Record<Category, { name: string; games: GameId[] }> = {
   memory: { name: '관찰·기억', games: ['count', 'nback'] },
 };
 
-export const GAMES: Record<GameId, { name: string; instruction: string; category: Category }> = {
-  math: { name: '빠른 계산', instruction: '정답을 골라요', category: 'calc' },
-  compare: { name: '더 큰 쪽', instruction: '값이 더 큰 식을 골라요', category: 'calc' },
-  stroop: { name: '색깔 판단', instruction: '글자의 뜻 말고 "색깔"을 골라요', category: 'focus' },
-  flanker: { name: '방향 판단', instruction: '가운데 화살표의 방향만 골라요', category: 'focus' },
-  switch: { name: '규칙 전환', instruction: '위에 나온 규칙대로 숫자를 판단해요', category: 'focus' },
-  count: { name: '개수 세기', instruction: '찾는 모양이 몇 개인지 세요', category: 'memory' },
-  nback: { name: '기억 비교', instruction: '바로 전 그림과 같은지 판단해요', category: 'memory' },
+export interface GameMeta {
+  name: string;
+  /** 카운트다운에 보여주는 한 줄 설명 */
+  instruction: string;
+  /** 룰 설명 화면용 */
+  rules: string[];
+  category: Category;
+  /** 보통 사람이 한 문제 푸는 데 걸리는 시간(ms). 봇 속도와 능력치 기준에 쓴다 */
+  paceMs: number;
+}
+
+export const GAMES: Record<GameId, GameMeta> = {
+  math: {
+    name: '빠른 계산',
+    instruction: '정답을 골라요',
+    rules: ['식의 답을 4개 보기 중에서 골라요.', '풀수록 덧셈 → 두 자리 → 곱셈 → 섞인 식으로 어려워져요.'],
+    category: 'calc',
+    paceMs: 1150,
+  },
+  compare: {
+    name: '더 큰 쪽',
+    instruction: '값이 더 큰 식을 골라요',
+    rules: ['두 식을 계산해서 값이 더 큰 쪽을 눌러요.', '갈수록 두 값의 차이가 작아져서 정확히 계산해야 해요.'],
+    category: 'calc',
+    paceMs: 1350,
+  },
+  stroop: {
+    name: '색깔 판단',
+    instruction: '글자의 뜻 말고 "색깔"을 골라요',
+    rules: [
+      '화면의 글자가 "무슨 색으로 칠해져 있는지"를 골라요.',
+      '예: 초록색으로 쓰인 "빨강" → 정답은 초록',
+      '갈수록 보기 순서가 섞이고, 보기 글자에도 헷갈리는 색이 칠해져요.',
+    ],
+    category: 'focus',
+    paceMs: 850,
+  },
+  flanker: {
+    name: '방향 판단',
+    instruction: '가운데 화살표의 방향만 골라요',
+    rules: [
+      '화살표 5개 중 "가운데" 화살표가 가리키는 방향을 골라요.',
+      '양옆 화살표는 일부러 헷갈리게 다른 방향을 가리켜요.',
+      '갈수록 좌우 → 상하좌우로 늘어나요. 키보드 방향키도 돼요.',
+    ],
+    category: 'focus',
+    paceMs: 650,
+  },
+  switch: {
+    name: '규칙 전환',
+    instruction: '위에 나온 규칙대로 숫자를 판단해요',
+    rules: [
+      '위에 나온 규칙으로 숫자를 판단해요.',
+      '파란 규칙: 홀수인지 짝수인지',
+      '빨간 규칙: 5보다 작은지 큰지',
+      '처음엔 규칙이 하나씩 나오다가 나중엔 랜덤으로 바뀌어요.',
+    ],
+    category: 'focus',
+    paceMs: 950,
+  },
+  count: {
+    name: '개수 세기',
+    instruction: '찾는 모양이 몇 개인지 세요',
+    rules: ['격자에서 위에 나온 모양이 몇 개인지 세요.', '갈수록 칸이 많아지고 ●와 ○처럼 비슷한 모양이 섞여요.'],
+    category: 'memory',
+    paceMs: 1700,
+  },
+  nback: {
+    name: '기억 비교',
+    instruction: '바로 전 그림과 같은지 판단해요',
+    rules: [
+      '그림이 하나씩 나와요. 지금 그림이 "바로 전" 그림과 같은지 골라요.',
+      '첫 그림은 비교할 게 없으니 기억만 하고 넘어가요.',
+    ],
+    category: 'memory',
+    paceMs: 800,
+  },
 };
 
 export const GAME_IDS = Object.keys(GAMES) as GameId[];

@@ -8,6 +8,10 @@ export interface SocketData {
   protocol: number;
   platform: Platform;
   ip: string;
+  /** 게스트 계정 id */
+  userId: string;
+  /** 이번 접속에서 새로 만든 계정이면 토큰 (session 으로 한 번 내려준다) */
+  newToken?: string;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type

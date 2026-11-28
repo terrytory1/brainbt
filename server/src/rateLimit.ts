@@ -24,8 +24,10 @@ export class TokenBucket {
 export const SOCKET_LIMITS = {
   /** 답 제출: 사람은 초당 8번 남짓이 한계 (minAnswerIntervalMs=120) */
   answer: { capacity: 20, refillPerSec: 15 },
-  /** 매칭/방 만들기 등: 연타 방지 */
-  lobby: { capacity: 10, refillPerSec: 1 },
+  /** 매칭/방 만들기/프로필 조회 등: 연타 방지 */
+  lobby: { capacity: 20, refillPerSec: 2 },
+  /** 이모티콘 */
+  emote: { capacity: 3, refillPerSec: 0.7 },
   /** 제한을 이만큼 넘기면 연결을 끊는다 */
   maxStrikes: 50,
 };
