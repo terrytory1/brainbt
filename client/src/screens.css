@@ -68,7 +68,7 @@
   width: 100%;
   max-width: 480px;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   background: #14122bf2;
   backdrop-filter: blur(8px);
   border-top: 1px solid var(--line);
@@ -93,6 +93,126 @@
 .tabs button.on {
   color: var(--text);
   font-weight: 700;
+}
+
+/*
+ * PC(넓은 화면 + 마우스)에서는 메뉴를 위로.
+ * 폰·태블릿처럼 터치가 주 입력이면 넓어도 엄지가 닿는 아래쪽에 둔다.
+ */
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .app {
+    max-width: 560px;
+  }
+  .tabs {
+    position: sticky;
+    top: 0;
+    bottom: auto;
+    left: auto;
+    transform: none;
+    max-width: none;
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    margin: 0 -16px;
+    padding: 10px 16px;
+    border-top: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .tabs button {
+    flex-direction: row;
+    gap: 6px;
+    font-size: 0.95rem;
+    padding: 8px 14px;
+    border-radius: 99px;
+  }
+  .tabs button span {
+    font-size: 1.05rem;
+  }
+  .tabs button:hover {
+    color: var(--text);
+    background: #ffffff0d;
+  }
+  .tabs button.on {
+    background: #7c5cff33;
+  }
+  .tab-body {
+    padding-bottom: 0;
+  }
+}
+
+/* 연습 */
+.left {
+  text-align: left;
+}
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: #0e0c22;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 4px;
+  gap: 4px;
+}
+.segmented button {
+  background: none;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 4px;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.segmented button.on {
+  background: var(--primary);
+  color: #fff;
+}
+.practice-games {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 8px;
+}
+.practice-game {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.06s, border-color 0.15s;
+}
+.practice-game:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.practice-game:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+.practice-game:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.practice-game b {
+  font-size: 1.05rem;
+}
+.practice-game small {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+.practice-game .ability {
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.practice-game .ability b {
+  color: var(--primary2);
+  font-size: 0.95rem;
 }
 
 /* 홈 */

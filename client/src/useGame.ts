@@ -3,6 +3,7 @@ import {
   UPDATE_REQUIRED,
   generateQuestion,
   type BotSkill,
+  type GameId,
   type MatchEnd,
   type MatchResume,
   type MatchRewards,
@@ -261,9 +262,10 @@ export function useGame() {
     if (check(res) && res.ok) setView({ name: 'room', code: res.code });
   }, [check, setView]);
 
-  const startBot = useCallback(
-    async (skill: BotSkill) => {
-      check(await request('bot:start', { nickname: nickname(), skill }));
+  /** 연습: game 없으면 랜덤 3라운드, skill 없으면 혼자 */
+  const startPractice = useCallback(
+    async (game?: GameId, skill?: BotSkill) => {
+      check(await request('practice:start', { game, skill }));
     },
     [check],
   );
@@ -346,7 +348,7 @@ export function useGame() {
     socialVersion,
     quickMatch,
     createRoom,
-    startBot,
+    startPractice,
     joinRoom,
     inviteFriend,
     acceptInvite,

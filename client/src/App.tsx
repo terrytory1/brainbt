@@ -10,12 +10,14 @@ import { Friends } from './screens/Friends';
 import { ProfileScreen } from './screens/Profile';
 import { SettingsScreen } from './screens/Settings';
 import { Rules } from './screens/Rules';
+import { Practice } from './screens/Practice';
 
-export type Tab = 'home' | 'rank' | 'friends' | 'profile';
+export type Tab = 'home' | 'practice' | 'rank' | 'friends' | 'profile';
 export type Overlay = 'rules' | 'settings' | null;
 
 const TABS: { id: Tab; icon: string; label: string }[] = [
   { id: 'home', icon: '⚡', label: '대전' },
+  { id: 'practice', icon: '🎯', label: '연습' },
   { id: 'rank', icon: '🏆', label: '랭킹' },
   { id: 'friends', icon: '👥', label: '친구' },
   { id: 'profile', icon: '🧠', label: '내 정보' },
@@ -64,22 +66,29 @@ export function App() {
   else if (overlay === 'rules') screen = <Rules onClose={() => setOverlay(null)} />;
   else if (overlay === 'settings') screen = <SettingsScreen onClose={() => setOverlay(null)} />;
   else {
+    // 메뉴는 DOM 상 맨 위. 폰/태블릿(터치)에서는 CSS로 화면 아래에 고정, PC(마우스)에서는 위에 둔다
     screen = (
       <>
-        <div className="tab-body">
-          {tab === 'home' && <Home game={game} openOverlay={setOverlay} />}
-          {tab === 'rank' && <Ranking game={game} />}
-          {tab === 'friends' && <Friends game={game} />}
-          {tab === 'profile' && <ProfileScreen game={game} openOverlay={setOverlay} />}
-        </div>
-        <nav className="tabs">
+        <nav className="tabs" aria-label="메뉴">
           {TABS.map((t) => (
-            <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>
+            <button
+              key={t.id}
+              className={tab === t.id ? 'on' : ''}
+              aria-current={tab === t.id ? 'page' : undefined}
+              onClick={() => setTab(t.id)}
+            >
               <span aria-hidden>{t.icon}</span>
               {t.label}
             </button>
           ))}
         </nav>
+        <div className="tab-body">
+          {tab === 'home' && <Home game={game} openOverlay={setOverlay} />}
+          {tab === 'practice' && <Practice game={game} openOverlay={setOverlay} />}
+          {tab === 'rank' && <Ranking game={game} />}
+          {tab === 'friends' && <Friends game={game} />}
+          {tab === 'profile' && <ProfileScreen game={game} openOverlay={setOverlay} />}
+        </div>
       </>
     );
   }

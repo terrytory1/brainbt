@@ -140,20 +140,6 @@ export function Home({ game, openOverlay }: { game: Game; openOverlay: (o: Overl
             도전장 만들기
           </button>
         </div>
-        <div className="practice">
-          <span>연습 (봇)</span>
-          {(
-            [
-              ['easy', '쉬움'],
-              ['normal', '보통'],
-              ['hard', '어려움'],
-            ] as const
-          ).map(([skill, label]) => (
-            <button key={skill} className="btn small" disabled={disabled} onClick={() => run(() => game.startBot(skill))}>
-              {label}
-            </button>
-          ))}
-        </div>
         <form
           className="join"
           onSubmit={(e) => {

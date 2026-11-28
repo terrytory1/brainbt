@@ -7,6 +7,7 @@ import { Server } from 'socket.io';
 import {
   ACHIEVEMENTS,
   BOT_SKILLS,
+  GAME_IDS,
   MIN_PROTOCOL_VERSION,
   PROTOCOL_VERSION,
   TIMING,
@@ -430,13 +431,18 @@ export function createGameServer(opts: GameServerOptions = {}) {
 
     on('queue:leave', () => removeFromWaiting(s));
 
-    on('bot:start', (p, ack) => {
+    on('practice:start', (p, ack) => {
       if (typeof ack !== 'function') return;
       if (!readyForNewGame(s)) return ack({ ok: false, error: '이미 게임 중이에요' });
-      const skill: BotSkill = BOT_SKILLS.includes(p?.skill) ? p.skill : 'normal';
-      setNick(p?.nickname);
+      const game = p?.game;
+      if (game !== undefined && !GAME_IDS.includes(game)) return ack({ ok: false, error: '없는 게임이에요' });
+      const skill = p?.skill;
+      if (skill !== undefined && !BOT_SKILLS.includes(skill)) return ack({ ok: false, error: '없는 난이도예요' });
       ack({ ok: true });
-      startMatch([human(s), bot(skill)], { mode: 'practice' });
+      startMatch(skill ? [human(s), bot(skill)] : [human(s)], {
+        mode: 'practice',
+        games: game ? [game] : undefined,
+      });
     });
 
     on('room:create', (nickname, ack) => {

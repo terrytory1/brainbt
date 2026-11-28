@@ -18,12 +18,18 @@ export function Result({ game, match }: { game: Game; match: MatchState }) {
   const [sharing, setSharing] = useState(false);
 
   const outcome = solo ? 'record' : end.winnerId === null ? 'draw' : end.winnerId === me ? 'win' : 'lose';
+  const soloPractice = solo && mode === 'practice';
   const title =
     mode === 'challenge'
       ? { win: '도전 성공!', lose: '도전 실패', draw: '무승부', record: '' }[outcome]
-      : { win: '승리!', lose: '패배', draw: '무승부', record: end.reason === 'complete' ? '기록 완료!' : '기록 취소' }[
-          outcome
-        ];
+      : soloPractice
+        ? '연습 완료'
+        : {
+            win: '승리!',
+            lose: '패배',
+            draw: '무승부',
+            record: end.reason === 'complete' ? '기록 완료!' : '기록 취소',
+          }[outcome];
 
   useEffect(() => {
     sfx(outcome === 'win' ? 'win' : outcome === 'lose' ? 'lose' : outcome === 'draw' ? 'draw' : 'reward');
@@ -35,7 +41,7 @@ export function Result({ game, match }: { game: Game; match: MatchState }) {
 
   const iRequested = match.rematch.includes(me);
   const oppRequested = match.rematch.includes(opp);
-  const canRematch = !solo && mode !== 'challenge' && !match.opponentLeft;
+  const canRematch = soloPractice || (!solo && mode !== 'challenge' && !match.opponentLeft);
 
   const share = async () => {
     setSharing(true);
@@ -164,11 +170,17 @@ export function Result({ game, match }: { game: Game; match: MatchState }) {
       <div className="actions">
         {canRematch && (
           <button className="btn primary big" disabled={iRequested} onClick={game.requestRematch}>
-            {iRequested ? '상대 응답 기다리는 중…' : oppRequested ? '재대결 수락!' : '재대결'}
+            {soloPractice
+              ? '다시 하기'
+              : iRequested
+                ? '상대 응답 기다리는 중…'
+                : oppRequested
+                  ? '재대결 수락!'
+                  : '재대결'}
           </button>
         )}
         {oppRequested && !iRequested && <p className="muted">상대가 재대결을 원해요</p>}
-        {(solo ? end.reason === 'complete' : true) && (
+        {!soloPractice && (solo ? end.reason === 'complete' : true) && (
           <button className="btn" disabled={sharing} onClick={share}>
             {sharing ? '이미지 만드는 중…' : '📸 결과 공유하기'}
           </button>

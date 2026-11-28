@@ -100,8 +100,17 @@ export function MatchScreen({ game, match }: { game: Game; match: MatchState }) 
         </div>
         {solo ? (
           <div className="player opp solo">
-            <span className="name">도전장 기록 중</span>
-            <span className="muted-inline small-text">이 점수가 도전장이 돼요</span>
+            {info.mode === 'challenge-record' ? (
+              <>
+                <span className="name">도전장 기록 중</span>
+                <span className="muted-inline small-text">이 점수가 도전장이 돼요</span>
+              </>
+            ) : (
+              <>
+                <span className="name">🎯 혼자 연습</span>
+                {match.combo >= 2 && <span className="muted-inline small-text">콤보 {match.combo}</span>}
+              </>
+            )}
           </div>
         ) : (
           <div className="player opp">

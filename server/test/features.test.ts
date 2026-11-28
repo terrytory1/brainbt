@@ -108,12 +108,38 @@ describe('랭크 · 성장', () => {
     expect(board.me?.rank).toBe(1);
   });
 
+  it('게임 하나 혼자 연습: 1라운드, 능력치·경험치만 쌓이고 판수·미션은 그대로, 다시 하기 가능', async () => {
+    const { login } = await setup();
+    const a = await login();
+    bot(a.c, true);
+    const start = once<MatchStart>(a.c, 'match:start');
+    const rewards = once<MatchRewards>(a.c, 'match:rewards');
+    expect(await a.c.emitWithAck('practice:start', { game: 'flanker' })).toEqual({ ok: true });
+    const m = await start;
+    expect(m).toMatchObject({ mode: 'practice', totalRounds: 1 });
+    expect(m.players).toHaveLength(1);
+    const r = await rewards;
+    expect(r.xpAfter - r.xpBefore).toBe(10);
+    expect(r.missionsCompleted).toEqual([]);
+
+    const profile = await get<Profile>(a.c.emitWithAck('profile:get'), 'profile');
+    expect(profile.plays).toBe(0);
+    expect(Object.keys(profile.abilities)).toEqual(['flanker']);
+    expect(profile.missions.every((x) => x.progress === 0)).toBe(true);
+
+    const again = once<MatchStart>(a.c, 'match:start');
+    a.c.emit('rematch:request');
+    expect((await again).totalRounds).toBe(1);
+
+    expect((await a.c.emitWithAck('practice:start', { game: 'nope' as never })).ok).toBe(false);
+  });
+
   it('연습 모드는 레이팅이 바뀌지 않는다', async () => {
     const { login } = await setup();
     const a = await login();
     bot(a.c, true);
     const rewards = once<MatchRewards>(a.c, 'match:rewards');
-    await a.c.emitWithAck('bot:start', { nickname: 'A', skill: 'easy' });
+    await a.c.emitWithAck('practice:start', { skill: 'easy' });
     const r = await rewards;
     expect(r.ratingAfter).toBe(r.ratingBefore);
     expect(r.xpAfter).toBeGreaterThan(r.xpBefore);

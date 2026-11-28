@@ -519,7 +519,12 @@ export class Match {
         p.participant.kind === 'human' ? { ...p.participant, socket: p.socket! } : p.participant,
       );
       this.dispose();
-      this.hooks.onRematch(participants, { mode: this.mode, reconnectGraceMs: this.opts.reconnectGraceMs });
+      this.hooks.onRematch(participants, {
+        mode: this.mode,
+        // 게임 하나만 연습 중이었으면 같은 게임으로 (문제는 새로)
+        games: this.mode === 'practice' ? this.opts.games : undefined,
+        reconnectGraceMs: this.opts.reconnectGraceMs,
+      });
     }
   }
 

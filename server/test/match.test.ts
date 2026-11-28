@@ -117,7 +117,7 @@ describe('bot', () => {
     let botId = '';
     a.on('round:end', (r) => (botAnswered += r.answered[botId] ?? 0));
 
-    expect(await a.emitWithAck('bot:start', { nickname: 'A', skill: 'hard' })).toEqual({ ok: true });
+    expect(await a.emitWithAck('practice:start', { skill: 'hard' })).toEqual({ ok: true });
     const m = await start;
     const botPlayer = m.players.find((p) => p.isBot);
     expect(botPlayer).toBeDefined();
@@ -155,7 +155,7 @@ describe('bot', () => {
     const a = client();
     const first = once<MatchStart>(a, 'match:start');
     const end = once<MatchEnd>(a, 'match:end');
-    await a.emitWithAck('bot:start', { nickname: 'A', skill: 'easy' });
+    await a.emitWithAck('practice:start', { skill: 'easy' });
     const m1 = await first;
     await end;
     const second = once<MatchStart>(a, 'match:start');

@@ -73,7 +73,9 @@ function applyToPlayer(
   const userId = p.userId!;
   const u = store.user(userId)!;
   const opp = opponentOf(m, p);
-  const hasOpponent = !!opp;
+  /** 연습은 능력치·경험치·출석만 남기고 승패·판수·미션에는 넣지 않는다 (봇 상대로 승수 쌓기 방지) */
+  const practice = m.mode === 'practice';
+  const hasOpponent = !!opp && !practice;
   const result = resultOf(m, p);
   const won = hasOpponent && result === 1;
   const draw = hasOpponent && result === 0.5;
@@ -131,15 +133,17 @@ function applyToPlayer(
     );
   }
 
-  // ── 일일 미션
-  const missionsCompleted = updateMissions(store, userId, today, facts);
+  // ── 일일 미션 (연습은 제외)
+  const missionsCompleted = practice ? [] : updateMissions(store, userId, today, facts);
 
   // ── 경험치
-  const xpGain = XP_REWARD.match + (won ? XP_REWARD.win : 0) + missionsCompleted.length * XP_REWARD.mission;
+  const xpGain = practice
+    ? XP_REWARD.practice
+    : XP_REWARD.match + (won ? XP_REWARD.win : 0) + missionsCompleted.length * XP_REWARD.mission;
 
   store.run(
     `update users set
-       xp = xp + ?, plays = plays + 1,
+       xp = xp + ?, plays = plays + ?,
        wins = wins + ?, losses = losses + ?, draws = draws + ?,
        win_streak = ?, best_win_streak = max(best_win_streak, ?),
        max_combo = max(max_combo, ?), perfect_rounds = perfect_rounds + ?,
@@ -147,6 +151,7 @@ function applyToPlayer(
        day_streak = ?, last_play_date = ?
      where id = ?`,
     xpGain,
+    practice ? 0 : 1,
     won ? 1 : 0,
     hasOpponent && !won && !draw ? 1 : 0,
     draw ? 1 : 0,
