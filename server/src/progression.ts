@@ -4,6 +4,7 @@ import {
   ELO_K,
   GAMES,
   XP_REWARD,
+  COIN_REWARD,
   blendAbility,
   dailyMissions,
   eloDelta,
@@ -173,6 +174,12 @@ function applyToPlayer(
     userId,
   );
 
+  // ── 코인 (업적 코인은 unlockAchievements 에서)
+  store.addCoins(
+    userId,
+    COIN_REWARD.match + (won ? COIN_REWARD.win : 0) + missionsCompleted.length * COIN_REWARD.mission,
+  );
+
   // ── 도전장 만들기
   let challengeId: string | undefined;
   if (m.mode === 'challenge-record') {
@@ -190,6 +197,8 @@ function applyToPlayer(
   const achievementsUnlocked = unlockAchievements(store, userId);
 
   return {
+    coinsBefore: u.coins,
+    coinsAfter: store.user(userId)!.coins,
     ratingBefore: rating?.before ?? currentRating,
     ratingAfter: rating?.after ?? currentRating,
     xpBefore: u.xp,
@@ -267,6 +276,7 @@ export function unlockAchievements(store: Store, userId: string): string[] {
   for (const a of ACHIEVEMENTS) {
     if (have.has(a.id) || !a.check(totals)) continue;
     store.run('insert into achievements (user_id, id, unlocked_at) values (?, ?, ?)', userId, a.id, Date.now());
+    store.addCoins(userId, COIN_REWARD.achievement);
     unlocked.push(a.id);
   }
   return unlocked;

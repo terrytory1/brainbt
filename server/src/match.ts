@@ -7,6 +7,7 @@ import {
   type AnswerMsg,
   type BotSkill,
   type GameId,
+  type Look,
   type MatchEnd,
   type MatchMode,
   type MatchResume,
@@ -30,10 +31,10 @@ export interface AnswerRecord {
 
 /** 매치 참가자 */
 export type Participant =
-  | { kind: 'human'; socket: GameSocket; userId: string; nickname: string; title: string | null; tier: TierId }
+  | { kind: 'human'; socket: GameSocket; userId: string; nickname: string; title: string | null; tier: TierId; look: Look }
   | { kind: 'bot'; nickname: string; skill: BotSkill }
   /** 도전장: 다른 사람의 녹화된 플레이를 그대로 재생 */
-  | { kind: 'ghost'; userId: string; nickname: string; title: string | null; timeline: AnswerRecord[][] };
+  | { kind: 'ghost'; userId: string; nickname: string; title: string | null; look: Look; timeline: AnswerRecord[][] };
 
 export interface RoundStat {
   game: GameId;
@@ -63,6 +64,8 @@ export interface MatchSummary {
   players: PlayerSummary[];
   challengeId?: string;
   challengeTo?: string | null;
+  /** 누가 라운드 도중에 나갔다면 그때 하던 게임 (이탈률 통계) */
+  abandonedGame?: GameId;
 }
 
 export interface MatchOptions {
@@ -106,11 +109,11 @@ const KEEP_AFTER_END_MS = 2 * 60_000;
 function playerInfo(p: Participant): PlayerInfo {
   switch (p.kind) {
     case 'human':
-      return { id: p.userId, nickname: p.nickname, title: p.title, tier: p.tier };
+      return { id: p.userId, nickname: p.nickname, title: p.title, tier: p.tier, look: p.look };
     case 'bot':
       return { id: `bot:${randomUUID()}`, nickname: p.nickname, isBot: true };
     case 'ghost':
-      return { id: `ghost:${p.userId}`, nickname: p.nickname, title: p.title, isGhost: true };
+      return { id: `ghost:${p.userId}`, nickname: p.nickname, title: p.title, look: p.look, isGhost: true };
   }
 }
 
@@ -137,6 +140,7 @@ export class Match {
   private readonly rematch = new Set<string>();
   private readonly history: RoundEnd[] = [];
   private matchEnd: MatchEnd | null = null;
+  private abandonedGame: GameId | undefined;
 
   constructor(
     private readonly io: GameServer,
@@ -425,6 +429,7 @@ export class Match {
       winnerId,
       challengeId: this.opts.challengeId,
       challengeTo: this.opts.challengeTo,
+      abandonedGame: this.abandonedGame,
       players: this.players.map((p) => ({
         id: p.info.id,
         kind: p.participant.kind,
@@ -491,7 +496,10 @@ export class Match {
 
     if (this.phase !== 'done') {
       // 도중에 나가면 남은 쪽의 기권승. 진행 중이던 라운드 점수도 합산한다.
-      if (this.phase === 'round') this.closeRound();
+      if (this.phase === 'round') {
+        this.abandonedGame = this.games[this.round];
+        this.closeRound();
+      }
       this.finish('forfeit', others[0]?.info.id ?? null);
     }
     if (!others.some((x) => x.socket)) this.dispose();

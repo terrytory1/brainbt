@@ -3,11 +3,16 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
 import {
+  DEFAULT_LOOK,
+  ITEMS,
+  itemById,
+  kstDate,
   seasonOf,
   seasonStartRating,
   tierFor,
   sanitizeNickname,
   type GameId,
+  type Look,
   type UserSummary,
 } from '@brain/shared';
 
@@ -82,6 +87,33 @@ create table if not exists challenges (
 );
 create index if not exists challenges_from on challenges (from_id, created_at desc);
 create index if not exists challenges_to on challenges (to_id, created_at desc);
+create table if not exists sessions (
+  token_hash text primary key, user_id text not null, created_at integer not null
+);
+create index if not exists sessions_user on sessions (user_id);
+create table if not exists owned_items (
+  user_id text not null, item_id text not null, acquired_at integer not null,
+  primary key (user_id, item_id)
+);
+create table if not exists purchases (
+  id text primary key, user_id text not null, product text not null, amount integer not null,
+  provider text not null, status text not null, created_at integer not null, completed_at integer
+);
+create table if not exists blocks (
+  user_id text not null, blocked_id text not null, created_at integer not null,
+  primary key (user_id, blocked_id)
+);
+create table if not exists reports (
+  id integer primary key autoincrement, reporter_id text not null, target_id text not null,
+  target_nickname text not null, reason text not null, detail text, created_at integer not null
+);
+create table if not exists daily_users (
+  day text not null, user_id text not null, primary key (day, user_id)
+);
+create table if not exists metrics (
+  day text not null, name text not null, dim text not null, count integer not null,
+  primary key (day, name, dim)
+);
 create table if not exists challenge_attempts (
   challenge_id text not null, user_id text not null, score integer not null, won integer not null,
   played_at integer not null,
@@ -108,6 +140,11 @@ export interface UserRow {
   day_streak: number;
   last_play_date: string | null;
   created_at: number;
+  google_sub: string | null;
+  email: string | null;
+  coins: number;
+  look: string | null;
+  no_ads: number;
 }
 
 export interface ChallengeRow {
@@ -133,6 +170,23 @@ export class Store {
     this.db = new DatabaseSync(file);
     this.db.exec('pragma journal_mode = wal; pragma foreign_keys = on;');
     this.db.exec(SCHEMA);
+    this.migrate();
+  }
+
+  /** 이미 만들어진 DB 파일에 새 칸 추가 (없을 때만) */
+  private migrate(): void {
+    const cols = new Set(
+      (this.db.prepare('pragma table_info(users)').all() as { name: string }[]).map((c) => c.name),
+    );
+    const add = (name: string, def: string) => {
+      if (!cols.has(name)) this.db.exec(`alter table users add column ${name} ${def}`);
+    };
+    add('google_sub', 'text');
+    add('email', 'text');
+    add('coins', 'integer not null default 0');
+    add('look', 'text');
+    add('no_ads', 'integer not null default 0');
+    this.db.exec('create unique index if not exists users_google on users (google_sub) where google_sub is not null');
   }
 
   close(): void {
@@ -194,9 +248,167 @@ export class Store {
     return { user: this.user(id)!, token };
   }
 
+  /** 처음 만들 때 받은 토큰 또는 로그인으로 새로 받은 토큰(다른 기기) 모두 인정 */
   userByToken(token: unknown): UserRow | undefined {
     if (typeof token !== 'string' || token.length < 20 || token.length > 100) return undefined;
-    return this.get<UserRow>('select * from users where token_hash = ?', hashToken(token));
+    const h = hashToken(token);
+    return (
+      this.get<UserRow>('select * from users where token_hash = ?', h) ??
+      this.get<UserRow>('select u.* from users u join sessions s on s.user_id = u.id where s.token_hash = ?', h)
+    );
+  }
+
+  /** 새 기기용 로그인 토큰 발급 */
+  createSession(userId: string): string {
+    const token = randomBytes(32).toString('base64url');
+    this.run('insert into sessions (token_hash, user_id, created_at) values (?, ?, ?)', hashToken(token), userId, Date.now());
+    return token;
+  }
+
+  /** 이 토큰으로는 더 이상 접속하지 못하게 */
+  revokeToken(token: string): void {
+    const h = hashToken(token);
+    this.run('delete from sessions where token_hash = ?', h);
+    // 처음 토큰이면 다른 값으로 바꿔 무효화 (계정은 그대로, 구글로 다시 로그인 가능)
+    this.run('update users set token_hash = ? where token_hash = ?', hashToken(randomBytes(32).toString('base64url')), h);
+  }
+
+  userByGoogle(sub: string): UserRow | undefined {
+    return this.get<UserRow>('select * from users where google_sub = ?', sub);
+  }
+
+  linkGoogle(userId: string, sub: string, email: string | null): void {
+    this.run('update users set google_sub = ?, email = ? where id = ?', sub, email, userId);
+  }
+
+  // ───────────── 코인 · 꾸미기 ─────────────
+
+  look(userId: string): Look {
+    const raw = this.user(userId)?.look;
+    try {
+      return { ...DEFAULT_LOOK, ...(raw ? (JSON.parse(raw) as Partial<Look>) : {}) };
+    } catch {
+      return DEFAULT_LOOK;
+    }
+  }
+
+  setLook(userId: string, look: Look): void {
+    this.run('update users set look = ? where id = ?', JSON.stringify(look), userId);
+  }
+
+  /** 기본(무료) 아이템 + 산 아이템 */
+  owned(userId: string): string[] {
+    const bought = this.all<{ item_id: string }>('select item_id from owned_items where user_id = ?', userId).map(
+      (r) => r.item_id,
+    );
+    return [...ITEMS.filter((i) => i.price === 0).map((i) => i.id), ...bought];
+  }
+
+  addCoins(userId: string, n: number): void {
+    if (n) this.run('update users set coins = coins + ? where id = ?', n, userId);
+  }
+
+  /** 코인으로 아이템 구매. 실패 이유를 돌려주고, 성공이면 null */
+  buyItem(userId: string, itemId: string): string | null {
+    const item = itemById(itemId);
+    if (!item) return '없는 아이템이에요';
+    if (this.owned(userId).includes(itemId)) return '이미 가지고 있어요';
+    return this.transaction(() => {
+      const coins = this.user(userId)!.coins;
+      if (coins < item.price) return '코인이 부족해요';
+      this.run('update users set coins = coins - ? where id = ?', item.price, userId);
+      this.run('insert into owned_items (user_id, item_id, acquired_at) values (?, ?, ?)', userId, itemId, Date.now());
+      return null;
+    });
+  }
+
+  // ───────────── 유료 결제 ─────────────
+
+  createPurchase(userId: string, product: string, amount: number, provider: string): string {
+    const id = randomUUID();
+    this.run(
+      'insert into purchases (id, user_id, product, amount, provider, status, created_at) values (?, ?, ?, ?, ?, ?, ?)',
+      id,
+      userId,
+      product,
+      amount,
+      provider,
+      'pending',
+      Date.now(),
+    );
+    return id;
+  }
+
+  purchase(id: string): { id: string; user_id: string; product: string; status: string } | undefined {
+    return this.get('select id, user_id, product, status from purchases where id = ?', id);
+  }
+
+  completePurchase(id: string): void {
+    this.transaction(() => {
+      const p = this.purchase(id);
+      if (!p || p.status !== 'pending') return;
+      this.run("update purchases set status = 'paid', completed_at = ? where id = ?", Date.now(), id);
+      if (p.product === 'no_ads') this.run('update users set no_ads = 1 where id = ?', p.user_id);
+    });
+  }
+
+  // ───────────── 차단 · 신고 ─────────────
+
+  block(userId: string, targetId: string): void {
+    this.run('insert or ignore into blocks (user_id, blocked_id, created_at) values (?, ?, ?)', userId, targetId, Date.now());
+    this.removeFriend(userId, targetId);
+  }
+
+  unblock(userId: string, targetId: string): void {
+    this.run('delete from blocks where user_id = ? and blocked_id = ?', userId, targetId);
+  }
+
+  /** 어느 한쪽이라도 차단했으면 true (매칭·초대·도전장 막기) */
+  isBlocked(a: string, b: string): boolean {
+    return !!this.get(
+      'select 1 from blocks where (user_id = ? and blocked_id = ?) or (user_id = ? and blocked_id = ?)',
+      a,
+      b,
+      b,
+      a,
+    );
+  }
+
+  blockedList(userId: string): { id: string; nickname: string }[] {
+    return this.all(
+      'select u.id, u.nickname from blocks b join users u on u.id = b.blocked_id where b.user_id = ? order by b.created_at desc',
+      userId,
+    );
+  }
+
+  report(reporterId: string, targetId: string, reason: string, detail: string | null): void {
+    const nickname = this.user(targetId)?.nickname ?? '?';
+    this.run(
+      'insert into reports (reporter_id, target_id, target_nickname, reason, detail, created_at) values (?, ?, ?, ?, ?, ?)',
+      reporterId,
+      targetId,
+      nickname,
+      reason,
+      detail,
+      Date.now(),
+    );
+  }
+
+  // ───────────── 통계 ─────────────
+
+  markActive(userId: string, day = kstDate()): void {
+    this.run('insert or ignore into daily_users (day, user_id) values (?, ?)', day, userId);
+  }
+
+  bump(name: string, dim = '', n = 1, day = kstDate()): void {
+    this.run(
+      `insert into metrics (day, name, dim, count) values (?, ?, ?, ?)
+       on conflict (day, name, dim) do update set count = count + excluded.count`,
+      day,
+      name,
+      dim,
+      n,
+    );
   }
 
   user(id: string): UserRow | undefined {
@@ -269,6 +481,11 @@ export class Store {
       tier: tierFor(rating).id,
       xp: u.xp,
       dayStreak: u.day_streak,
+      coins: u.coins,
+      look: this.look(userId),
+      owned: this.owned(userId),
+      noAds: !!u.no_ads,
+      google: u.google_sub ? { email: u.email ?? '' } : null,
     };
   }
 

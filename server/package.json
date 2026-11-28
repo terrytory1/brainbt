@@ -12,6 +12,7 @@
   "dependencies": {
     "@brain/shared": "*",
     "express": "^4.21.2",
+    "jose": "^5.10.0",
     "socket.io": "^4.8.1",
     "tsx": "^4.19.2"
   },

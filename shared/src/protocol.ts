@@ -1,4 +1,6 @@
 import type { GameId } from './games';
+import type { Look, ProductId } from './cosmetics';
+import type { ReportReason } from './moderation';
 import type { TierId } from './progression';
 
 /**
@@ -7,10 +9,10 @@ import type { TierId } from './progression';
  * - 문제 생성 규칙 (같은 시드 → 같은 문제가 깨지므로, 다른 버전끼리는 매칭하지 않는다)
  * - 점수 규칙
  */
-export const PROTOCOL_VERSION = 5; // v5: 연습은 혼자만, 기록 반영 없음
+export const PROTOCOL_VERSION = 6; // v6: 구글 로그인, 코인·꾸미기, 결제, 신고·차단
 
 /** 서버가 받아주는 가장 오래된 클라이언트 버전. 이보다 낮으면 업데이트 요구 */
-export const MIN_PROTOCOL_VERSION = 5;
+export const MIN_PROTOCOL_VERSION = 6;
 
 export type Platform = 'web' | 'ios' | 'android';
 
@@ -37,6 +39,14 @@ export interface UserSummary {
   tier: TierId;
   xp: number;
   dayStreak: number;
+  coins: number;
+  look: Look;
+  /** 가지고 있는 꾸미기 아이템 id */
+  owned: string[];
+  /** 광고 제거를 샀는지 */
+  noAds: boolean;
+  /** 구글 계정과 연결돼 있으면 그 이메일 */
+  google: { email: string } | null;
 }
 
 export interface Session {
@@ -79,6 +89,7 @@ export interface LeaderboardEntry {
   rank: number;
   id: string;
   nickname: string;
+  look: Look;
   title: string | null;
   rating: number;
   tier: TierId;
@@ -96,6 +107,7 @@ export interface FriendInfo {
   id: string;
   nickname: string;
   title: string | null;
+  look: Look;
   tier: TierId;
   online: boolean;
   /** 나와의 상대 전적 */
@@ -120,6 +132,7 @@ export interface ChallengeInfo {
 
 export interface SocialState {
   friends: FriendInfo[];
+  blocked: { id: string; nickname: string }[];
   received: ChallengeInfo[];
   sent: ChallengeInfo[];
 }
@@ -146,6 +159,7 @@ export interface PlayerInfo {
   isBot?: boolean;
   /** 녹화된 기록으로 움직이는 상대 */
   isGhost?: boolean;
+  look?: Look;
 }
 
 export interface MatchStart {
@@ -209,6 +223,8 @@ export interface MatchEnd {
 export interface MatchRewards {
   ratingBefore: number;
   ratingAfter: number;
+  coinsBefore: number;
+  coinsAfter: number;
   xpBefore: number;
   xpAfter: number;
   missionsCompleted: string[];
@@ -288,6 +304,28 @@ export interface ClientToServerEvents {
   'challenge:create': (p: { to?: string }, ack: Ack<Result>) => void;
   'challenge:get': (id: string, ack: Ack<Result<{ challenge: ChallengeInfo }>>) => void;
   'challenge:accept': (id: string, ack: Ack<Result>) => void;
+
+  /**
+   * 구글 로그인. 이 구글 계정이 처음이면 지금 계정에 연결하고,
+   * 이미 다른 계정에 연결돼 있으면 'exists' → confirmSwitch 로 다시 보내면 그 계정 토큰을 준다.
+   */
+  'auth:google': (
+    p: { idToken: string; confirmSwitch?: boolean },
+    ack: Ack<Result<{ status: 'linked' | 'already' | 'exists' | 'switched'; token?: string; existing?: { nickname: string; rating: number } }>>,
+  ) => void;
+  /** 이 기기의 로그인 토큰 폐기 */
+  'auth:logout': (ack: Ack<Result>) => void;
+
+  'shop:buy': (itemId: string, ack: Ack<Result<{ user: UserSummary }>>) => void;
+  'shop:equip': (itemId: string, ack: Ack<Result<{ user: UserSummary }>>) => void;
+
+  /** 유료 결제: 시작 → (결제창) → 확인. 지금은 테스트 결제만 연결돼 있다 */
+  'purchase:start': (product: ProductId, ack: Ack<Result<{ paymentId: string; amount: number; test: boolean }>>) => void;
+  'purchase:confirm': (paymentId: string, ack: Ack<Result<{ user: UserSummary }>>) => void;
+
+  report: (p: { userId: string; reason: ReportReason; detail?: string }, ack: Ack<Result>) => void;
+  block: (userId: string, ack: Ack<Result>) => void;
+  unblock: (userId: string, ack: Ack<Result>) => void;
 }
 
 export const BOT_SKILLS = ['easy', 'normal', 'hard'] as const;
@@ -299,3 +337,11 @@ export function sanitizeNickname(raw: unknown): string {
   const s = typeof raw === 'string' ? raw.trim().replace(/\s+/g, ' ').slice(0, NICKNAME_MAX) : '';
   return s || '플레이어';
 }
+
+export const MATCH_MODE_NAMES: Record<MatchMode, string> = {
+  ranked: '빠른 대전',
+  friendly: '친구 대전',
+  practice: '연습',
+  'challenge-record': '도전장 기록',
+  challenge: '도전장 대결',
+};

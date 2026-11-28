@@ -7,6 +7,11 @@ import { Server } from 'socket.io';
 import {
   ACHIEVEMENTS,
   BOT_SKILLS,
+  LOOK_KEY,
+  PRODUCTS,
+  REPORT_REASONS,
+  hasProfanity,
+  itemById,
   GAME_IDS,
   MIN_PROTOCOL_VERSION,
   PROTOCOL_VERSION,
@@ -24,11 +29,14 @@ import {
   type Leaderboard,
   type LeaderboardEntry,
   type Platform,
+  type ProductId,
   type Profile,
   type ServerToClientEvents,
   type Timing,
 } from '@brain/shared';
+import { adminStats, renderAdmin } from './admin';
 import { botName } from './bot';
+import { googleVerifier, type GoogleVerifier } from './google';
 import { Store, type ChallengeRow } from './db';
 import { errorInfo, log } from './log';
 import { Match, type AnswerRecord, type MatchOptions, type Participant } from './match';
@@ -49,6 +57,16 @@ export interface GameServerOptions {
   dbFile?: string;
   /** 게임 중 연결이 끊긴 사람을 기다려 주는 시간 */
   reconnectGraceMs?: number;
+  /** 구글 로그인: OAuth 클라이언트 ID (없으면 구글 로그인 꺼짐) */
+  googleClientId?: string;
+  /** 테스트에서 구글 검증을 바꿔 끼울 때 */
+  verifyGoogle?: GoogleVerifier;
+  /** 결제: 'mock' = 테스트 결제(실제 청구 없음), 'off' = 결제 막기 */
+  payments?: 'mock' | 'off';
+  /** /admin 통계 페이지 접근 토큰 (없으면 페이지 꺼짐) */
+  adminToken?: string;
+  /** 애드센스 게시자 ID (pub-xxxxxxxx). 있으면 /ads.txt 를 내보낸다 */
+  adsensePublisherId?: string;
 }
 
 const DEFAULT_BOT_FALLBACK_MS = 8000;
@@ -64,6 +82,8 @@ export function createGameServer(opts: GameServerOptions = {}) {
   const maxConnectionsPerIp = opts.maxConnectionsPerIp ?? MAX_CONNECTIONS_PER_IP;
   const reconnectGraceMs = opts.reconnectGraceMs ?? DEFAULT_RECONNECT_GRACE_MS;
   const store = new Store(opts.dbFile);
+  const verifyGoogle = opts.verifyGoogle ?? (opts.googleClientId ? googleVerifier(opts.googleClientId) : undefined);
+  const payments = opts.payments ?? 'off';
   const startedAt = Date.now();
 
   const app = express();
@@ -78,6 +98,18 @@ export function createGameServer(opts: GameServerOptions = {}) {
       queue: queue.length,
     });
   });
+  if (opts.adsensePublisherId) {
+    const line = `google.com, ${opts.adsensePublisherId}, DIRECT, f08c47fec0942fa0\n`;
+    app.get('/ads.txt', (_req, res) => res.type('text/plain').send(line));
+  }
+  if (opts.adminToken) {
+    const ok = (req: express.Request) =>
+      req.query.token === opts.adminToken || req.get('x-admin-token') === opts.adminToken;
+    app.get('/admin/stats', (req, res) => (ok(req) ? res.json(adminStats(store)) : res.status(404).end()));
+    app.get('/admin', (req, res) =>
+      ok(req) ? res.type('html').send(renderAdmin(adminStats(store))) : res.status(404).end(),
+    );
+  }
   if (opts.clientDist && existsSync(opts.clientDist)) {
     const dist = opts.clientDist;
     app.use(express.static(dist));
@@ -201,6 +233,7 @@ export function createGameServer(opts: GameServerOptions = {}) {
       nickname: u.nickname,
       title: u.title,
       tier: tierFor(store.seasonRating(u.id).rating).id,
+      look: store.look(u.id),
     };
   }
   const bot = (skill: BotSkill): Participant => ({ kind: 'bot', nickname: botName(), skill });
@@ -210,6 +243,12 @@ export function createGameServer(opts: GameServerOptions = {}) {
     const match = new Match(io, participants, timing, { ...mopts, reconnectGraceMs }, {
       onEnd: (m, summary) => {
         try {
+          store.bump('match', summary.mode);
+          if (summary.mode !== 'practice') {
+            const rounds = summary.players.find((p) => p.kind === 'human')?.rounds ?? [];
+            for (const r of rounds) store.bump('round', r.game);
+            if (summary.abandonedGame) store.bump('abandon', summary.abandonedGame);
+          }
           const rewards = processMatch(store, summary);
           for (const [userId, r] of rewards) {
             m.sendTo(userId, 'match:rewards', r);
@@ -299,6 +338,7 @@ export function createGameServer(opts: GameServerOptions = {}) {
       id: r.user_id,
       nickname: r.nickname,
       title: r.title,
+      look: store.look(r.user_id),
       rating: r.rating,
       tier: tierFor(r.rating).id,
     });
@@ -326,6 +366,7 @@ export function createGameServer(opts: GameServerOptions = {}) {
       id: f.id,
       nickname: f.nickname,
       title: f.title,
+      look: store.look(f.id),
       tier: tierFor(store.seasonRating(f.id).rating).id,
       online: isOnline(f.id),
       ...store.headToHead(me, f.id),
@@ -396,13 +437,14 @@ export function createGameServer(opts: GameServerOptions = {}) {
     online.get(userId)!.add(s);
     if (!wasOnline) notifyFriends(userId);
 
+    store.markActive(userId);
     const existing = userMatch.get(userId);
     const resumed = !!existing?.isActive;
     s.emit('session', { user: store.summary(userId), token: s.data.newToken, resumed });
     if (resumed) existing!.attach(userId, s);
 
     const setNick = (nickname: unknown) => {
-      if (typeof nickname !== 'string' || !nickname.trim()) return;
+      if (typeof nickname !== 'string' || !nickname.trim() || hasProfanity(nickname)) return;
       store.setNickname(userId, nickname);
       s.data.nickname = sanitizeNickname(nickname);
     };
@@ -414,7 +456,11 @@ export function createGameServer(opts: GameServerOptions = {}) {
       setNick(nickname);
       ack({ ok: true });
       const opponent = queue.find(
-        (x) => x.connected && x.data.userId !== userId && x.data.protocol === s.data.protocol,
+        (x) =>
+          x.connected &&
+          x.data.userId !== userId &&
+          x.data.protocol === s.data.protocol &&
+          !store.isBlocked(userId, x.data.userId),
       );
       if (opponent) return startMatch([human(opponent), human(s)], { mode: 'ranked' });
 
@@ -438,6 +484,7 @@ export function createGameServer(opts: GameServerOptions = {}) {
       const game = p?.game;
       if (game !== undefined && !GAME_IDS.includes(game)) return ack({ ok: false, error: '없는 게임이에요' });
       ack({ ok: true });
+      store.bump('practice', game ?? 'random');
       startMatch([human(s)], { mode: 'practice', games: game ? [game] : undefined });
     });
 
@@ -456,6 +503,7 @@ export function createGameServer(opts: GameServerOptions = {}) {
       const host = rooms.get(code);
       if (!host || !host.connected) return ack({ ok: false, error: '방을 찾을 수 없어요' });
       if (host.data.userId === userId) return ack({ ok: false, error: '내가 만든 방이에요' });
+      if (store.isBlocked(userId, host.data.userId)) return ack({ ok: false, error: '방을 찾을 수 없어요' });
       if (host.data.protocol !== s.data.protocol)
         return ack({ ok: false, error: '친구와 게임 버전이 달라요. 둘 다 최신 버전으로 업데이트해 주세요' });
       if (!readyForNewGame(s)) return ack({ ok: false, error: '이미 게임 중이에요' });
@@ -480,7 +528,11 @@ export function createGameServer(opts: GameServerOptions = {}) {
 
     on('profile:update', (p, ack) => {
       if (typeof ack !== 'function') return;
-      if (p?.nickname !== undefined) setNick(p.nickname);
+      if (p?.nickname !== undefined) {
+        if (typeof p.nickname === 'string' && hasProfanity(p.nickname))
+          return ack({ ok: false, error: '사용할 수 없는 닉네임이에요' });
+        setNick(p.nickname);
+      }
       if (p?.title !== undefined) {
         if (p.title === null) store.setTitle(userId, null);
         else {
@@ -510,7 +562,11 @@ export function createGameServer(opts: GameServerOptions = {}) {
         ok: true,
         social: {
           friends,
-          received: store.receivedChallenges(userId).map((c) => challengeInfo(c, userId)),
+          blocked: store.blockedList(userId),
+          received: store
+            .receivedChallenges(userId)
+            .filter((c) => !store.isBlocked(userId, c.from_id))
+            .map((c) => challengeInfo(c, userId)),
           sent: store.sentChallenges(userId).map((c) => challengeInfo(c, userId)),
         },
       });
@@ -521,6 +577,7 @@ export function createGameServer(opts: GameServerOptions = {}) {
       const f = typeof code === 'string' ? store.userByFriendCode(code) : undefined;
       if (!f) return ack({ ok: false, error: '친구 코드를 찾을 수 없어요' });
       if (f.id === userId) return ack({ ok: false, error: '내 친구 코드예요' });
+      if (store.isBlocked(userId, f.id)) return ack({ ok: false, error: '차단한(또는 나를 차단한) 사람이에요' });
       store.addFriend(userId, f.id);
       unlockAchievements(store, userId);
       unlockAchievements(store, f.id);
@@ -571,6 +628,7 @@ export function createGameServer(opts: GameServerOptions = {}) {
       if (!c) return ack({ ok: false, error: '도전장을 찾을 수 없어요' });
       if (c.from_id === userId) return ack({ ok: false, error: '내가 보낸 도전장이에요' });
       if (store.attempt(c.id, userId)) return ack({ ok: false, error: '이미 도전한 도전장이에요' });
+      if (store.isBlocked(userId, c.from_id)) return ack({ ok: false, error: '도전장을 찾을 수 없어요' });
       if (!readyForNewGame(s)) return ack({ ok: false, error: '이미 게임 중이에요' });
       const owner = store.user(c.from_id)!;
       ack({ ok: true });
@@ -582,6 +640,7 @@ export function createGameServer(opts: GameServerOptions = {}) {
             userId: owner.id,
             nickname: owner.nickname,
             title: owner.title,
+            look: store.look(owner.id),
             timeline: JSON.parse(c.timeline) as AnswerRecord[][],
           },
         ],
@@ -592,6 +651,123 @@ export function createGameServer(opts: GameServerOptions = {}) {
           challengeId: c.id,
         },
       );
+    });
+
+    // ── 계정: 구글 로그인
+    const pushSession = () => emitToUser(userId, 'session', { user: store.summary(userId), resumed: false });
+
+    on('auth:google', (p, ack) => {
+      if (typeof ack !== 'function') return;
+      if (!verifyGoogle) return ack({ ok: false, error: '구글 로그인이 아직 설정되지 않았어요' });
+      void (async () => {
+        let g;
+        try {
+          g = await verifyGoogle(String(p?.idToken ?? ''));
+        } catch {
+          return ack({ ok: false, error: '구글 로그인 확인에 실패했어요. 다시 시도해 주세요' });
+        }
+        const me = store.user(userId)!;
+        const owner = store.userByGoogle(g.sub);
+        if (!owner) {
+          // 처음 쓰는 구글 계정: 지금 계정(게스트)에 연결
+          if (me.google_sub) return ack({ ok: false, error: '이미 다른 구글 계정과 연결돼 있어요' });
+          store.linkGoogle(userId, g.sub, g.email);
+          unlockAchievements(store, userId);
+          pushSession();
+          log.info('google_linked', { userId });
+          return ack({ ok: true, status: 'linked' });
+        }
+        if (owner.id === userId) return ack({ ok: true, status: 'already' });
+        // 이미 다른 계정에 연결된 구글: 그 계정으로 바꿀지 먼저 묻는다
+        if (!p?.confirmSwitch) {
+          return ack({
+            ok: true,
+            status: 'exists',
+            existing: { nickname: owner.nickname, rating: store.seasonRating(owner.id).rating },
+          });
+        }
+        if (userMatch.get(userId)?.isActive) return ack({ ok: false, error: '게임이 끝난 뒤에 바꿔 주세요' });
+        ack({ ok: true, status: 'switched', token: store.createSession(owner.id) });
+      })().catch((err) => {
+        log.error('auth_google_error', errorInfo(err));
+        ack({ ok: false, error: '서버 오류가 났어요' });
+      });
+    });
+
+    on('auth:logout', (ack) => {
+      if (typeof ack !== 'function') return;
+      if (!store.user(userId)?.google_sub)
+        return ack({ ok: false, error: '구글 계정을 연결하기 전에 로그아웃하면 기록이 사라져요' });
+      const token = (s.handshake.auth as Partial<ClientHello>)?.token ?? s.data.newToken;
+      if (token) store.revokeToken(token);
+      ack({ ok: true });
+    });
+
+    // ── 상점: 코인으로 꾸미기
+    on('shop:buy', (itemId, ack) => {
+      if (typeof ack !== 'function') return;
+      const err = typeof itemId === 'string' ? store.buyItem(userId, itemId) : '없는 아이템이에요';
+      if (err) return ack({ ok: false, error: err });
+      pushSession();
+      ack({ ok: true, user: store.summary(userId) });
+    });
+
+    on('shop:equip', (itemId, ack) => {
+      if (typeof ack !== 'function') return;
+      const item = typeof itemId === 'string' ? itemById(itemId) : undefined;
+      if (!item || !store.owned(userId).includes(item.id)) return ack({ ok: false, error: '가지고 있지 않은 아이템이에요' });
+      store.setLook(userId, { ...store.look(userId), [LOOK_KEY[item.kind]]: item.id });
+      pushSession();
+      ack({ ok: true, user: store.summary(userId) });
+    });
+
+    // ── 유료 결제 (지금은 테스트 결제만)
+    on('purchase:start', (product, ack) => {
+      if (typeof ack !== 'function') return;
+      const info = PRODUCTS[product as ProductId];
+      if (!info) return ack({ ok: false, error: '없는 상품이에요' });
+      if (payments === 'off') return ack({ ok: false, error: '결제는 준비 중이에요' });
+      if (product === 'no_ads' && store.user(userId)!.no_ads) return ack({ ok: false, error: '이미 구매했어요' });
+      const paymentId = store.createPurchase(userId, product, info.price, payments);
+      ack({ ok: true, paymentId, amount: info.price, test: payments === 'mock' });
+    });
+
+    on('purchase:confirm', (paymentId, ack) => {
+      if (typeof ack !== 'function') return;
+      const pay = typeof paymentId === 'string' ? store.purchase(paymentId) : undefined;
+      if (!pay || pay.user_id !== userId || pay.status !== 'pending') return ack({ ok: false, error: '결제 정보를 찾을 수 없어요' });
+      // 실제 결제대행사를 붙이면 여기서 그 회사 서버에 결제 완료를 확인한 뒤에 처리한다
+      if (payments !== 'mock') return ack({ ok: false, error: '결제는 준비 중이에요' });
+      store.completePurchase(pay.id);
+      log.info('purchase_paid', { userId, product: pay.product, provider: payments });
+      pushSession();
+      ack({ ok: true, user: store.summary(userId) });
+    });
+
+    // ── 신고 · 차단
+    on('report', (p, ack) => {
+      if (typeof ack !== 'function') return;
+      const target = typeof p?.userId === 'string' ? store.user(p.userId) : undefined;
+      if (!target || target.id === userId) return ack({ ok: false, error: '신고할 수 없는 대상이에요' });
+      if (!REPORT_REASONS.includes(p.reason)) return ack({ ok: false, error: '신고 사유를 골라 주세요' });
+      store.report(userId, target.id, p.reason, typeof p.detail === 'string' ? p.detail.slice(0, 200) : null);
+      log.warn('user_reported', { target: target.id, reason: p.reason });
+      ack({ ok: true });
+    });
+
+    on('block', (targetId, ack) => {
+      if (typeof ack !== 'function') return;
+      if (typeof targetId !== 'string' || targetId === userId || !store.user(targetId))
+        return ack({ ok: false, error: '차단할 수 없는 대상이에요' });
+      store.block(userId, targetId);
+      notifySocial(targetId);
+      ack({ ok: true });
+    });
+
+    on('unblock', (targetId, ack) => {
+      if (typeof ack !== 'function') return;
+      if (typeof targetId === 'string') store.unblock(userId, targetId);
+      ack({ ok: true });
     });
 
     s.on('disconnect', () => {

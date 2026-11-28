@@ -12,6 +12,14 @@ const server = createGameServer({
   dbFile: process.env.DB_PATH ?? path.resolve(here, '../../data/brain.db'),
   // 호스팅 서비스(Fly.io, Railway 등)는 앞단 프록시를 거치므로 운영에서는 TRUST_PROXY=1
   trustProxy: process.env.TRUST_PROXY === '1',
+  // 구글 로그인 (Google Cloud Console 에서 만든 OAuth 웹 클라이언트 ID)
+  googleClientId: process.env.GOOGLE_CLIENT_ID || undefined,
+  // 결제: 실제 결제대행사 연결 전까지는 PAYMENTS=mock 일 때만 테스트 결제 허용
+  payments: process.env.PAYMENTS === 'mock' ? 'mock' : 'off',
+  // /admin?token=... 운영 통계 페이지
+  adminToken: process.env.ADMIN_TOKEN || undefined,
+  // 애드센스 승인 후 게시자 ID (pub-...) → /ads.txt
+  adsensePublisherId: process.env.ADSENSE_PUBLISHER_ID || undefined,
 });
 
 server.listen(port).then((p) => {
