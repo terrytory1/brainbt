@@ -154,6 +154,10 @@ input:focus {
   display: flex;
   gap: 8px;
 }
+.join .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 .practice {
   display: grid;
   grid-template-columns: auto 1fr 1fr 1fr;

@@ -1,73 +1,145 @@
-import { useState } from 'react';
-import { NICKNAME_MAX } from '@brain/shared';
+import { useEffect, useState } from 'react';
+import { GAMES, type ChallengeInfo, type MissionState } from '@brain/shared';
+import type { Overlay } from '../App';
+import { request } from '../socket';
 import type { Game } from '../useGame';
-import { load, save } from '../storage';
+import { PlayerName, Progress, TierBadge } from '../ui';
 
-function inviteCodeFromUrl(): string {
-  return new URLSearchParams(location.search).get('room')?.toUpperCase().slice(0, 4) ?? '';
+function urlParam(name: string): string {
+  return new URLSearchParams(location.search).get(name) ?? '';
 }
 
-export function Home({ game }: { game: Game }) {
-  const [nickname, setNickname] = useState(() => load('nickname') ?? '');
-  const [invite, setInvite] = useState(inviteCodeFromUrl);
+function clearUrl() {
+  history.replaceState(null, '', location.pathname);
+}
+
+export function Home({ game, openOverlay }: { game: Game; openOverlay: (o: Overlay) => void }) {
+  const { user } = game;
+  const [roomInvite, setRoomInvite] = useState(() => urlParam('room').toUpperCase().slice(0, 4));
+  const [challengeId, setChallengeId] = useState(() => urlParam('challenge'));
+  const [challenge, setChallenge] = useState<ChallengeInfo | null>(null);
+  const [missions, setMissions] = useState<MissionState[] | null>(null);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const disabled = !game.connected || !user || busy;
 
-  const nick = () => {
-    const n = nickname.trim();
-    save('nickname', n);
-    return n;
-  };
+  // 오늘의 미션 (매치가 끝나 계정 정보가 바뀌면 다시 불러온다)
+  useEffect(() => {
+    if (!user) return;
+    void request('profile:get').then((r) => r.ok && setMissions(r.profile.missions));
+  }, [user]);
 
-  const join = async (c: string) => {
-    if (c.length !== 4 || busy) return;
+  // 도전장 링크로 들어왔으면 내용 불러오기
+  const { setNotice } = game;
+  const userId = user?.id;
+  useEffect(() => {
+    if (!challengeId || !userId) return;
+    void request('challenge:get', challengeId).then((r) => {
+      if (r.ok) setChallenge(r.challenge);
+      else {
+        setNotice(r.error);
+        setChallengeId('');
+        clearUrl();
+      }
+    });
+  }, [challengeId, userId, setNotice]);
+
+  const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
-    const ok = await game.joinRoom(c, nick());
-    setBusy(false);
-    if (ok || invite) {
-      history.replaceState(null, '', location.pathname);
-      setInvite('');
+    try {
+      await fn();
+    } finally {
+      setBusy(false);
     }
   };
 
-  const disabled = !game.connected || busy;
+  const join = (c: string) =>
+    run(async () => {
+      if (c.length !== 4) return;
+      const ok = await game.joinRoom(c);
+      if (ok || roomInvite) {
+        clearUrl();
+        setRoomInvite('');
+      }
+    });
+
+  const acceptChallenge = () =>
+    run(async () => {
+      if (!challenge) return;
+      clearUrl();
+      setChallengeId('');
+      setChallenge(null);
+      await game.acceptChallenge(challenge.id);
+    });
 
   return (
     <main className="screen home">
+      <header className="home-head">
+        <div>
+          {user ? <PlayerName nickname={user.nickname} title={user.title} /> : <span className="muted-inline">접속 중…</span>}
+          {user && (
+            <div className="head-meta">
+              <TierBadge tier={user.tier} rating={user.rating} />
+              {user.dayStreak > 0 && <span className="streak">🔥 {user.dayStreak}일 연속</span>}
+            </div>
+          )}
+        </div>
+        <button className="icon-btn" aria-label="설정" onClick={() => openOverlay('settings')}>
+          ⚙️
+        </button>
+      </header>
+
       <header className="brand">
         <div className="logo">⚡</div>
         <h1>두뇌 배틀</h1>
-        <p className="sub">1:1 실시간 두뇌 대결</p>
       </header>
 
-      <label className="field">
-        <span>닉네임</span>
-        <input
-          value={nickname}
-          maxLength={NICKNAME_MAX}
-          placeholder="플레이어"
-          onChange={(e) => setNickname(e.target.value)}
-        />
-      </label>
-
-      {invite && (
+      {challenge && (
         <section className="card invite">
           <p>
-            친구가 <b>{invite}</b> 방으로 초대했어요
+            <b>{challenge.from.nickname}</b>님의 도전장
+            <br />
+            <span className="muted-inline">
+              {challenge.games.map((g) => GAMES[g].name).join(' · ')} — <b>{challenge.score}점</b>을 넘어보세요
+            </span>
           </p>
-          <button className="btn primary" disabled={disabled} onClick={() => join(invite)}>
+          {challenge.from.id === user?.id ? (
+            <p className="muted">내가 보낸 도전장이에요</p>
+          ) : challenge.myAttempt ? (
+            <p className="muted">
+              이미 도전했어요: {challenge.myAttempt.score}점 ({challenge.myAttempt.won ? '승리' : '패배'})
+            </p>
+          ) : (
+            <button className="btn primary" disabled={disabled} onClick={acceptChallenge}>
+              도전하기
+            </button>
+          )}
+        </section>
+      )}
+
+      {roomInvite && (
+        <section className="card invite">
+          <p>
+            친구가 <b>{roomInvite}</b> 방으로 초대했어요
+          </p>
+          <button className="btn primary" disabled={disabled} onClick={() => join(roomInvite)}>
             초대 수락하고 시작
           </button>
         </section>
       )}
 
       <div className="actions">
-        <button className="btn primary big" disabled={disabled} onClick={() => game.quickMatch(nick())}>
-          빠른 대전
+        <button className="btn primary big" disabled={disabled} onClick={() => run(game.quickMatch)}>
+          빠른 대전 <small className="btn-sub">랭크</small>
         </button>
-        <button className="btn" disabled={disabled} onClick={() => game.createRoom(nick())}>
-          친구와 대전 (방 만들기)
-        </button>
+        <div className="row2-btn">
+          <button className="btn" disabled={disabled} onClick={() => run(game.createRoom)}>
+            친구와 대전
+          </button>
+          <button className="btn" disabled={disabled} onClick={() => run(() => game.createChallenge())}>
+            도전장 만들기
+          </button>
+        </div>
         <div className="practice">
           <span>연습 (봇)</span>
           {(
@@ -77,7 +149,7 @@ export function Home({ game }: { game: Game }) {
               ['hard', '어려움'],
             ] as const
           ).map(([skill, label]) => (
-            <button key={skill} className="btn small" disabled={disabled} onClick={() => game.startBot(nick(), skill)}>
+            <button key={skill} className="btn small" disabled={disabled} onClick={() => run(() => game.startBot(skill))}>
               {label}
             </button>
           ))}
@@ -86,7 +158,7 @@ export function Home({ game }: { game: Game }) {
           className="join"
           onSubmit={(e) => {
             e.preventDefault();
-            join(code);
+            void join(code);
           }}
         >
           <input
@@ -94,6 +166,7 @@ export function Home({ game }: { game: Game }) {
             placeholder="방 코드"
             maxLength={4}
             autoCapitalize="characters"
+            aria-label="방 코드"
             onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
           />
           <button className="btn" disabled={disabled || code.length !== 4}>
@@ -101,6 +174,31 @@ export function Home({ game }: { game: Game }) {
           </button>
         </form>
       </div>
+
+      {missions && (
+        <section className="card missions">
+          <h3>오늘의 미션</h3>
+          {missions.map((m) => (
+            <div key={m.id} className={`mission ${m.done ? 'done' : ''}`}>
+              <div className="mission-top">
+                <span>
+                  {m.done ? '✅ ' : ''}
+                  {m.text}
+                </span>
+                <span className="muted-inline">
+                  {m.target >= 100 ? (m.done ? '완료' : `최고 ${m.progress}`) : `${m.progress}/${m.target}`}
+                </span>
+              </div>
+              <Progress value={m.progress} max={m.target} />
+            </div>
+          ))}
+          <p className="muted small-text">미션 하나에 +50 XP · 매일 자정(한국 시간)에 바뀌어요</p>
+        </section>
+      )}
+
+      <button className="btn ghost" onClick={() => openOverlay('rules')}>
+        📖 게임 설명 보기
+      </button>
 
       <p className={`status ${game.connected ? 'on' : 'off'}`}>
         {game.connected ? '● 서버 연결됨' : '○ 서버 연결 중…'}

@@ -26,3 +26,7 @@ export const PLATFORM: Platform = detectPlatform();
 export function inviteLink(code: string): string {
   return `${PUBLIC_URL}/?room=${code}`;
 }
+
+export function challengeLink(id: string): string {
+  return `${PUBLIC_URL}/?challenge=${id}`;
+}

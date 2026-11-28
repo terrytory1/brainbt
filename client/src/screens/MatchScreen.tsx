@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
-import { GAMES, generateQuestion } from '@brain/shared';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { EMOTES, GAMES, generateQuestion } from '@brain/shared';
+import { sfx } from '../audio';
 import type { Game, MatchState } from '../useGame';
-import { vibrate } from '../storage';
+import { PlayerName } from '../ui';
 import { GameView } from './GameView';
 import { Result } from './Result';
 
@@ -23,26 +24,35 @@ function useNow(): number {
 export function MatchScreen({ game, match }: { game: Game; match: MatchState }) {
   const now = useNow();
   const [flash, setFlash] = useState<{ n: number; ok: boolean } | null>(null);
+  const lastCount = useRef<number | null>(null);
 
   const { round, info } = match;
   const me = info.players.find((p) => p.id === info.you)!;
   const opp = info.players.find((p) => p.id === match.opponentId);
+  const solo = !opp;
 
   const countdown = match.phase === 'round' && now < match.localStart;
   const playing = match.phase === 'round' && now >= match.localStart && now < match.localEnd;
   const timeUp = match.phase === 'round' && now >= match.localEnd;
   const remaining = round ? Math.max(0, match.localEnd - Math.max(now, match.localStart)) : 0;
+  const count = countdown ? Math.ceil((match.localStart - now) / 1000) : 0;
 
   const question = useMemo(
     () => (round ? generateQuestion(round.game, round.seed, match.q) : null),
     [round, match.q],
   );
 
+  // 카운트다운 효과음: 3, 2, 1 → 시작
+  useEffect(() => {
+    if (countdown && count !== lastCount.current) sfx('tick');
+    if (!countdown && lastCount.current && playing) sfx('go');
+    lastCount.current = countdown ? count : null;
+  }, [countdown, count, playing]);
+
   const choose = (i: number) => {
     const ok = game.answer(i);
     if (ok === null) return;
     setFlash((f) => ({ n: (f?.n ?? 0) + 1, ok }));
-    vibrate(ok ? 8 : [30, 40, 30]);
   };
 
   // 데스크톱: 숫자키 1~4로 답하기 (방향 판단은 방향키도 가능)
@@ -66,26 +76,49 @@ export function MatchScreen({ game, match }: { game: Game; match: MatchState }) 
   if (match.phase === 'matchEnd') return <Result game={game} match={match} />;
 
   const lastRound = match.history[match.history.length - 1];
-  const roundNo = (round?.round ?? 0) + 1;
+  const roundNo = (round?.round ?? Math.max(0, match.history.length - 1)) + 1;
+  const canEmote = !!opp && !opp.isGhost && !match.opponentLeft;
+  const emotesOf = (id: string) => match.emotes.filter((e) => e.from === id);
 
   return (
     <main className="screen match">
       <header className="hud">
         <div className="player me">
-          <span className="name">{me.nickname}</span>
+          <span className="name">
+            <PlayerName nickname={me.nickname} title={me.title} />
+          </span>
           <span className="score">{match.myScore}</span>
+          <div className="emote-float left" aria-live="polite">
+            {emotesOf(me.id).map((e) => (
+              <span key={e.key}>{EMOTES[e.emote]}</span>
+            ))}
+          </div>
         </div>
         <div className="round-label">
           {roundNo}/{info.totalRounds}
           {round && <small>{GAMES[round.game].name}</small>}
         </div>
-        <div className="player opp">
-          <span className="name">
-            {opp?.isBot && '🤖 '}
-            {opp?.nickname ?? '상대'}
-          </span>
-          <span className="score">{match.oppScore}</span>
-        </div>
+        {solo ? (
+          <div className="player opp solo">
+            <span className="name">도전장 기록 중</span>
+            <span className="muted-inline small-text">이 점수가 도전장이 돼요</span>
+          </div>
+        ) : (
+          <div className="player opp">
+            <span className="name">
+              {opp.isBot && '🤖 '}
+              {opp.isGhost && '👻 '}
+              {opp.nickname}
+            </span>
+            <span className="score">{match.oppScore}</span>
+            {!match.opponentConnected && <span className="conn-lost">연결 끊김…</span>}
+            <div className="emote-float right" aria-live="polite">
+              {emotesOf(opp.id).map((e) => (
+                <span key={e.key}>{EMOTES[e.emote]}</span>
+              ))}
+            </div>
+          </div>
+        )}
       </header>
 
       <div className="timer">
@@ -104,7 +137,12 @@ export function MatchScreen({ game, match }: { game: Game; match: MatchState }) 
           <div className="intro">
             <h2>{GAMES[round.game].name}</h2>
             <p>{GAMES[round.game].instruction}</p>
-            <div className="count">{Math.ceil((match.localStart - now) / 1000)}</div>
+            <ul className="intro-rules">
+              {GAMES[round.game].rules.slice(0, 2).map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+            <div className="count">{count}</div>
           </div>
         )}
 
@@ -115,7 +153,11 @@ export function MatchScreen({ game, match }: { game: Game; match: MatchState }) 
           </>
         )}
 
-        {timeUp && <div className="intro"><h2>시간 종료!</h2></div>}
+        {timeUp && (
+          <div className="intro">
+            <h2>시간 종료!</h2>
+          </div>
+        )}
 
         {match.phase === 'roundEnd' && lastRound && (
           <div className="intro">
@@ -127,16 +169,21 @@ export function MatchScreen({ game, match }: { game: Game; match: MatchState }) 
                   {lastRound.correct[me.id]}/{lastRound.answered[me.id]} 정답
                 </small>
               </div>
-              <span className="vs">vs</span>
-              <div>
-                <b>{lastRound.roundScores[match.opponentId]}</b>
-                <small>
-                  {lastRound.correct[match.opponentId]}/{lastRound.answered[match.opponentId]} 정답
-                </small>
-              </div>
+              {opp && (
+                <>
+                  <span className="vs">vs</span>
+                  <div>
+                    <b>{lastRound.roundScores[opp.id]}</b>
+                    <small>
+                      {lastRound.correct[opp.id]}/{lastRound.answered[opp.id]} 정답
+                    </small>
+                  </div>
+                </>
+              )}
             </div>
             <p className="muted">
-              누적 {lastRound.totals[me.id]} : {lastRound.totals[match.opponentId]}
+              누적 {lastRound.totals[me.id]}
+              {opp && ` : ${lastRound.totals[opp.id]}`}
             </p>
           </div>
         )}
@@ -144,9 +191,27 @@ export function MatchScreen({ game, match }: { game: Game; match: MatchState }) 
         {flash && <div key={flash.n} className={`flash ${flash.ok ? 'ok' : 'bad'}`} aria-hidden />}
       </section>
 
+      {canEmote && (
+        <div className="emote-bar" aria-label="이모티콘">
+          {EMOTES.map((e, i) => (
+            <button key={e} onClick={() => game.emote(i)} aria-label={`이모티콘 ${e}`}>
+              {e}
+            </button>
+          ))}
+        </div>
+      )}
+
       <button className="btn ghost small leave" onClick={game.leaveMatch}>
         나가기
       </button>
+
+      {game.reconnecting && (
+        <div className="overlay" role="alert">
+          <div className="spinner" aria-hidden />
+          <p>연결이 끊겼어요. 다시 연결하는 중…</p>
+          <p className="muted small-text">잠시 안에 돌아오면 이어서 할 수 있어요</p>
+        </div>
+      )}
     </main>
   );
 }
