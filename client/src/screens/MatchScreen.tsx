@@ -21,7 +21,7 @@ function useNow(): number {
   return now;
 }
 
-export function MatchScreen({ game, match }: { game: Game; match: MatchState }) {
+export function MatchScreen({ game, match, onLeave }: { game: Game; match: MatchState; onLeave: () => void }) {
   const now = useNow();
   const [flash, setFlash] = useState<{ n: number; ok: boolean } | null>(null);
   const lastCount = useRef<number | null>(null);
@@ -210,7 +210,7 @@ export function MatchScreen({ game, match }: { game: Game; match: MatchState }) 
         </div>
       )}
 
-      <button className="btn ghost small leave" onClick={game.leaveMatch}>
+      <button className="btn ghost small leave" onClick={onLeave}>
         나가기
       </button>
 

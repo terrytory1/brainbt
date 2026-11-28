@@ -26,6 +26,8 @@ const PERFECT_MIN_ANSWERS = 5;
  */
 export function processMatch(store: Store, m: MatchSummary): Map<string, MatchRewards> {
   const rewards = new Map<string, MatchRewards>();
+  // 연습은 어떤 기록에도 남기지 않는다
+  if (m.mode === 'practice') return rewards;
   // 도전장 기록 중에 나가면 아무것도 남기지 않는다
   if (m.mode === 'challenge-record' && m.reason !== 'complete') return rewards;
 
@@ -73,9 +75,7 @@ function applyToPlayer(
   const userId = p.userId!;
   const u = store.user(userId)!;
   const opp = opponentOf(m, p);
-  /** 연습은 능력치·경험치·출석만 남기고 승패·판수·미션에는 넣지 않는다 (봇 상대로 승수 쌓기 방지) */
-  const practice = m.mode === 'practice';
-  const hasOpponent = !!opp && !practice;
+  const hasOpponent = !!opp;
   const result = resultOf(m, p);
   const won = hasOpponent && result === 1;
   const draw = hasOpponent && result === 0.5;
@@ -133,13 +133,11 @@ function applyToPlayer(
     );
   }
 
-  // ── 일일 미션 (연습은 제외)
-  const missionsCompleted = practice ? [] : updateMissions(store, userId, today, facts);
+  // ── 일일 미션
+  const missionsCompleted = updateMissions(store, userId, today, facts);
 
   // ── 경험치
-  const xpGain = practice
-    ? XP_REWARD.practice
-    : XP_REWARD.match + (won ? XP_REWARD.win : 0) + missionsCompleted.length * XP_REWARD.mission;
+  const xpGain = XP_REWARD.match + (won ? XP_REWARD.win : 0) + missionsCompleted.length * XP_REWARD.mission;
 
   store.run(
     `update users set
@@ -151,7 +149,7 @@ function applyToPlayer(
        day_streak = ?, last_play_date = ?
      where id = ?`,
     xpGain,
-    practice ? 0 : 1,
+    1,
     won ? 1 : 0,
     hasOpponent && !won && !draw ? 1 : 0,
     draw ? 1 : 0,

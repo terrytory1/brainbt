@@ -193,7 +193,7 @@
   .practice-top {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 300px;
-    align-items: stretch;
+    align-items: center;
   }
   .practice-top .btn.big {
     padding: 0 18px;

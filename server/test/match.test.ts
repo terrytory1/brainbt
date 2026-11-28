@@ -107,8 +107,8 @@ describe('match', () => {
 });
 
 describe('bot', () => {
-  it('연습 모드: 봇과 끝까지 대전하고, 봇도 문제를 푼다', async () => {
-    const { client } = await setup({ timing: { ...FAST, roundMs: 1500 } });
+  it('상대가 없어 봇과 붙으면 끝까지 대전하고, 봇도 문제를 푼다', async () => {
+    const { client } = await setup({ botFallbackMs: 50, timing: { ...FAST, roundMs: 1500 } });
     const a = client();
     bot(a, true);
     const start = once<MatchStart>(a, 'match:start');
@@ -117,7 +117,7 @@ describe('bot', () => {
     let botId = '';
     a.on('round:end', (r) => (botAnswered += r.answered[botId] ?? 0));
 
-    expect(await a.emitWithAck('practice:start', { skill: 'hard' })).toEqual({ ok: true });
+    expect(await a.emitWithAck('queue:join', 'A')).toEqual({ ok: true });
     const m = await start;
     const botPlayer = m.players.find((p) => p.isBot);
     expect(botPlayer).toBeDefined();
@@ -151,11 +151,11 @@ describe('bot', () => {
   });
 
   it('봇과의 재대결은 내가 요청하면 바로 시작된다', async () => {
-    const { client } = await setup();
+    const { client } = await setup({ botFallbackMs: 50 });
     const a = client();
     const first = once<MatchStart>(a, 'match:start');
     const end = once<MatchEnd>(a, 'match:end');
-    await a.emitWithAck('practice:start', { skill: 'easy' });
+    await a.emitWithAck('queue:join', 'A');
     const m1 = await first;
     await end;
     const second = once<MatchStart>(a, 'match:start');

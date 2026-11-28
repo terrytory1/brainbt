@@ -144,28 +144,25 @@
 .left {
   text-align: left;
 }
-.segmented {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  background: #0e0c22;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 4px;
-  gap: 4px;
+/* 게임 나가기 확인창 */
+.dialog {
+  width: 100%;
+  max-width: 360px;
+  text-align: center;
+  background: #221e4a;
+  box-shadow: 0 16px 40px #000a;
 }
-.segmented button {
-  background: none;
-  border: 0;
-  border-radius: 10px;
-  padding: 10px 4px;
-  color: var(--muted);
-  font-weight: 600;
-  font-size: 0.9rem;
-  cursor: pointer;
+.dialog h3 {
+  text-align: center;
+  font-size: 1.2rem;
 }
-.segmented button.on {
-  background: var(--primary);
-  color: #fff;
+.dialog p {
+  margin: 0;
+}
+.btn.danger {
+  background: #ff5a5f26;
+  border-color: #ff5a5f88;
+  color: #ffb3b5;
 }
 .practice-games {
   display: grid;

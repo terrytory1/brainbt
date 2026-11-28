@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   UPDATE_REQUIRED,
   generateQuestion,
-  type BotSkill,
   type GameId,
   type MatchEnd,
   type MatchResume,
@@ -262,10 +261,10 @@ export function useGame() {
     if (check(res) && res.ok) setView({ name: 'room', code: res.code });
   }, [check, setView]);
 
-  /** 연습: game 없으면 랜덤 3라운드, skill 없으면 혼자 */
+  /** 혼자 연습: game 없으면 랜덤 3라운드 */
   const startPractice = useCallback(
-    async (game?: GameId, skill?: BotSkill) => {
-      check(await request('practice:start', { game, skill }));
+    async (game?: GameId) => {
+      check(await request('practice:start', { game }));
     },
     [check],
   );

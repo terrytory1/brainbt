@@ -15,8 +15,9 @@ function urlParam(name: string): string {
   return new URLSearchParams(location.search).get(name) ?? '';
 }
 
+/** ?room= ?challenge= 를 주소에서 지운다 (앱 기록 정보는 유지) */
 function clearUrl() {
-  history.replaceState(null, '', location.pathname);
+  history.replaceState(history.state, '', location.pathname);
 }
 
 export function Home({ game, openOverlay }: { game: Game; openOverlay: (o: Overlay) => void }) {

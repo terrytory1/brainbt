@@ -66,7 +66,7 @@ export function seasonStartRating(previous: number | null): number {
 
 // ───────────── 레벨 ─────────────
 
-export const XP_REWARD = { match: 20, win: 15, mission: 50, practice: 10 };
+export const XP_REWARD = { match: 20, win: 15, mission: 50 };
 
 /** 레벨 L 에 도달하는 누적 경험치 = 50·L·(L−1) → 2레벨 100, 3레벨 300, 4레벨 600 … */
 export function xpForLevel(level: number): number {

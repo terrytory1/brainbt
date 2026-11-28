@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { startBgm, stopBgm, unlockAudio } from './audio';
+import { useAppHistory, type Tab } from './history';
 import { useGame } from './useGame';
 import { Home } from './screens/Home';
 import { Waiting } from './screens/Waiting';
@@ -12,8 +13,7 @@ import { SettingsScreen } from './screens/Settings';
 import { Rules } from './screens/Rules';
 import { Practice } from './screens/Practice';
 
-export type Tab = 'home' | 'practice' | 'rank' | 'friends' | 'profile';
-export type Overlay = 'rules' | 'settings' | null;
+export type { Overlay, Tab } from './history';
 
 const TABS: { id: Tab; icon: string; label: string }[] = [
   { id: 'home', icon: '⚡', label: '대전' },
@@ -25,9 +25,9 @@ const TABS: { id: Tab; icon: string; label: string }[] = [
 
 export function App() {
   const game = useGame();
+  const nav = useAppHistory(game);
   const { notice, clearNotice, view } = game;
-  const [tab, setTab] = useState<Tab>('home');
-  const [overlay, setOverlay] = useState<Overlay>(null);
+  const { tab, overlay } = nav;
 
   useEffect(() => {
     if (!notice) return;
@@ -48,23 +48,19 @@ export function App() {
     else stopBgm(false);
   }, [view.name]);
 
-  // 게임이 끝나 홈으로 오면 대전 탭부터
-  useEffect(() => {
-    if (view.name === 'home') setOverlay(null);
-  }, [view.name]);
-
   if (game.updateRequired) return <UpdateRequired />;
 
   let screen;
-  if (view.name === 'match' && game.match) screen = <MatchScreen game={game} match={game.match} />;
+  if (view.name === 'match' && game.match)
+    screen = <MatchScreen game={game} match={game.match} onLeave={nav.requestLeave} />;
   else if (view.name === 'queue')
     screen = (
       <Waiting title="상대를 찾는 중…" hint="잠시 기다려도 상대가 없으면 봇과 대전해요" onCancel={game.cancelWaiting} />
     );
   else if (view.name === 'room')
     screen = <Waiting title="친구를 기다리는 중…" code={view.code} onCancel={game.cancelWaiting} />;
-  else if (overlay === 'rules') screen = <Rules onClose={() => setOverlay(null)} />;
-  else if (overlay === 'settings') screen = <SettingsScreen onClose={() => setOverlay(null)} />;
+  else if (overlay === 'rules') screen = <Rules onClose={nav.closeOverlay} />;
+  else if (overlay === 'settings') screen = <SettingsScreen onClose={nav.closeOverlay} />;
   else {
     // 메뉴는 DOM 상 맨 위. 폰/태블릿(터치)에서는 CSS로 화면 아래에 고정, PC(마우스)에서는 위에 둔다
     screen = (
@@ -78,7 +74,7 @@ export function App() {
               key={t.id}
               className={tab === t.id ? 'on' : ''}
               aria-current={tab === t.id ? 'page' : undefined}
-              onClick={() => setTab(t.id)}
+              onClick={() => nav.goTab(t.id)}
             >
               <span aria-hidden>{t.icon}</span>
               {t.label}
@@ -86,11 +82,11 @@ export function App() {
           ))}
         </nav>
         <div className="tab-body">
-          {tab === 'home' && <Home game={game} openOverlay={setOverlay} />}
-          {tab === 'practice' && <Practice game={game} openOverlay={setOverlay} />}
+          {tab === 'home' && <Home game={game} openOverlay={nav.openOverlay} />}
+          {tab === 'practice' && <Practice game={game} openOverlay={nav.openOverlay} />}
           {tab === 'rank' && <Ranking game={game} />}
           {tab === 'friends' && <Friends game={game} />}
-          {tab === 'profile' && <ProfileScreen game={game} openOverlay={setOverlay} />}
+          {tab === 'profile' && <ProfileScreen game={game} openOverlay={nav.openOverlay} />}
         </div>
       </>
     );
@@ -99,6 +95,22 @@ export function App() {
   return (
     <div className="app">
       {screen}
+      {nav.confirmLeave && (
+        <div className="overlay" role="alertdialog" aria-labelledby="leave-title">
+          <div className="dialog card">
+            <h3 id="leave-title">게임에서 나갈까요?</h3>
+            <p className="muted">지금 나가면 기권패로 처리돼요.</p>
+            <div className="row2-btn">
+              <button className="btn" onClick={nav.cancelLeave} autoFocus>
+                계속하기
+              </button>
+              <button className="btn danger" onClick={nav.acceptLeave}>
+                나가기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {game.invite && view.name !== 'match' && (
         <div className="invite-pop" role="dialog" aria-label="대전 초대">
           <p>

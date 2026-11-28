@@ -436,13 +436,8 @@ export function createGameServer(opts: GameServerOptions = {}) {
       if (!readyForNewGame(s)) return ack({ ok: false, error: '이미 게임 중이에요' });
       const game = p?.game;
       if (game !== undefined && !GAME_IDS.includes(game)) return ack({ ok: false, error: '없는 게임이에요' });
-      const skill = p?.skill;
-      if (skill !== undefined && !BOT_SKILLS.includes(skill)) return ack({ ok: false, error: '없는 난이도예요' });
       ack({ ok: true });
-      startMatch(skill ? [human(s), bot(skill)] : [human(s)], {
-        mode: 'practice',
-        games: game ? [game] : undefined,
-      });
+      startMatch([human(s)], { mode: 'practice', games: game ? [game] : undefined });
     });
 
     on('room:create', (nickname, ack) => {

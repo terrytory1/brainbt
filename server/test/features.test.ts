@@ -108,23 +108,25 @@ describe('랭크 · 성장', () => {
     expect(board.me?.rank).toBe(1);
   });
 
-  it('게임 하나 혼자 연습: 1라운드, 능력치·경험치만 쌓이고 판수·미션은 그대로, 다시 하기 가능', async () => {
+  it('게임 하나 혼자 연습: 1라운드, 어떤 기록에도 남지 않고, 다시 하기 가능', async () => {
     const { login } = await setup();
     const a = await login();
     bot(a.c, true);
+    let gotRewards = false;
+    a.c.on('match:rewards', () => (gotRewards = true));
     const start = once<MatchStart>(a.c, 'match:start');
-    const rewards = once<MatchRewards>(a.c, 'match:rewards');
+    const end = once<MatchEnd>(a.c, 'match:end');
     expect(await a.c.emitWithAck('practice:start', { game: 'flanker' })).toEqual({ ok: true });
     const m = await start;
     expect(m).toMatchObject({ mode: 'practice', totalRounds: 1 });
     expect(m.players).toHaveLength(1);
-    const r = await rewards;
-    expect(r.xpAfter - r.xpBefore).toBe(10);
-    expect(r.missionsCompleted).toEqual([]);
+    await end;
+    await wait(100);
+    expect(gotRewards).toBe(false);
 
     const profile = await get<Profile>(a.c.emitWithAck('profile:get'), 'profile');
-    expect(profile.plays).toBe(0);
-    expect(Object.keys(profile.abilities)).toEqual(['flanker']);
+    expect(profile).toMatchObject({ plays: 0, abilities: {}, history: [] });
+    expect(profile.user).toMatchObject({ xp: 0, dayStreak: 0 });
     expect(profile.missions.every((x) => x.progress === 0)).toBe(true);
 
     const again = once<MatchStart>(a.c, 'match:start');
@@ -134,15 +136,15 @@ describe('랭크 · 성장', () => {
     expect((await a.c.emitWithAck('practice:start', { game: 'nope' as never })).ok).toBe(false);
   });
 
-  it('연습 모드는 레이팅이 바뀌지 않는다', async () => {
-    const { login } = await setup();
+  it('빠른 대전에서 상대가 없어 봇과 붙어도 레이팅이 움직인다 (사람 상대보다 작게)', async () => {
+    const { login } = await setup({ botFallbackMs: 50, timing: { ...FAST, roundMs: 1500 } });
     const a = await login();
     bot(a.c, true);
     const rewards = once<MatchRewards>(a.c, 'match:rewards');
-    await a.c.emitWithAck('practice:start', { skill: 'easy' });
+    await a.c.emitWithAck('queue:join', 'A');
     const r = await rewards;
-    expect(r.ratingAfter).toBe(r.ratingBefore);
-    expect(r.xpAfter).toBeGreaterThan(r.xpBefore);
+    expect(r.ratingAfter).toBeGreaterThan(r.ratingBefore);
+    expect(r.ratingAfter - r.ratingBefore).toBeLessThanOrEqual(16);
   }, 15000);
 });
 

@@ -1,42 +1,24 @@
 import { useEffect, useState } from 'react';
-import { CATEGORIES, GAMES, type BotSkill, type GameId } from '@brain/shared';
+import { CATEGORIES, GAMES, type GameId } from '@brain/shared';
 import type { Overlay } from '../App';
 import { request } from '../socket';
-import { load, save } from '../storage';
 import type { Game } from '../useGame';
 
-type Opponent = 'solo' | BotSkill;
-
-const OPPONENTS: { id: Opponent; label: string }[] = [
-  { id: 'solo', label: '혼자' },
-  { id: 'easy', label: '봇 쉬움' },
-  { id: 'normal', label: '봇 보통' },
-  { id: 'hard', label: '봇 어려움' },
-];
-
 export function Practice({ game, openOverlay }: { game: Game; openOverlay: (o: Overlay) => void }) {
-  const [opponent, setOpponent] = useState<Opponent>(() => {
-    const saved = load('practiceOpponent');
-    return OPPONENTS.some((o) => o.id === saved) ? (saved as Opponent) : 'solo';
-  });
   const [abilities, setAbilities] = useState<Partial<Record<GameId, number>>>({});
   const [busy, setBusy] = useState(false);
   const disabled = !game.connected || !game.user || busy;
 
+  // 카드에 보여주는 능력치는 실제 대전 기록 (연습은 반영되지 않는다)
   useEffect(() => {
     if (!game.user) return;
     void request('profile:get').then((r) => r.ok && setAbilities(r.profile.abilities));
   }, [game.user]);
 
-  const pick = (o: Opponent) => {
-    setOpponent(o);
-    save('practiceOpponent', o);
-  };
-
   const start = async (g?: GameId) => {
     setBusy(true);
     try {
-      await game.startPractice(g, opponent === 'solo' ? undefined : opponent);
+      await game.startPractice(g);
     } finally {
       setBusy(false);
     }
@@ -50,23 +32,11 @@ export function Practice({ game, openOverlay }: { game: Game; openOverlay: (o: O
           📖 게임 설명
         </button>
       </div>
-      <p className="muted small-text left">랭크·미션·전적에는 들어가지 않아요. 능력치와 경험치(+10)는 쌓여요.</p>
 
       <div className="practice-top">
-        <div className="segmented" role="radiogroup" aria-label="연습 상대">
-          {OPPONENTS.map((o) => (
-            <button
-              key={o.id}
-              role="radio"
-              aria-checked={opponent === o.id}
-              className={opponent === o.id ? 'on' : ''}
-              onClick={() => pick(o.id)}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div>
-
+        <p className="muted small-text left">
+          혼자 연습하는 공간이에요. 점수는 어디에도 기록되지 않으니 부담 없이 해보세요.
+        </p>
         <button className="btn primary big" disabled={disabled} onClick={() => start()}>
           랜덤 3라운드
         </button>
@@ -84,10 +54,10 @@ export function Practice({ game, openOverlay }: { game: Game; openOverlay: (o: O
                   <span className="ability">
                     {abilities[g] !== undefined ? (
                       <>
-                        능력치 <b>{abilities[g]}</b>
+                        대전 능력치 <b>{abilities[g]}</b>
                       </>
                     ) : (
-                      '아직 안 해봤어요'
+                      '대전 기록 없음'
                     )}
                   </span>
                 </button>

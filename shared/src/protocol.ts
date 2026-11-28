@@ -7,10 +7,10 @@ import type { TierId } from './progression';
  * - 문제 생성 규칙 (같은 시드 → 같은 문제가 깨지므로, 다른 버전끼리는 매칭하지 않는다)
  * - 점수 규칙
  */
-export const PROTOCOL_VERSION = 4; // v4: 게임별 연습 (practice:start)
+export const PROTOCOL_VERSION = 5; // v5: 연습은 혼자만, 기록 반영 없음
 
 /** 서버가 받아주는 가장 오래된 클라이언트 버전. 이보다 낮으면 업데이트 요구 */
-export const MIN_PROTOCOL_VERSION = 4;
+export const MIN_PROTOCOL_VERSION = 5;
 
 export type Platform = 'web' | 'ios' | 'android';
 
@@ -263,10 +263,10 @@ export interface ClientToServerEvents {
   'room:join': (p: { code: string; nickname: string }, ack: Ack<Result>) => void;
   'room:cancel': () => void;
   /**
-   * 연습: game 을 고르면 그 게임 1라운드, 없으면 랜덤 3라운드.
-   * skill 이 있으면 그 난이도 봇과, 없으면 혼자. 레이팅·미션에는 반영되지 않는다.
+   * 연습 (혼자): game 을 고르면 그 게임 1라운드, 없으면 랜덤 3라운드.
+   * 어떤 기록(레이팅·능력치·경험치·미션·출석)에도 반영되지 않는다.
    */
-  'practice:start': (p: { game?: GameId; skill?: BotSkill }, ack: Ack<Result>) => void;
+  'practice:start': (p: { game?: GameId }, ack: Ack<Result>) => void;
   answer: (a: AnswerMsg) => void;
   emote: (emote: number) => void;
   'rematch:request': () => void;
