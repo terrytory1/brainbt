@@ -1,4 +1,5 @@
 import { CATEGORIES, GAMES, SCORE, TIMING, generateQuestion, type GameId } from '@brain/shared';
+import { GameArt, IconBack } from '../icons';
 import { GameView } from './GameView';
 
 /** 예시 문제: 조금 어려워진 단계(6번째 문제)를 보여준다 */
@@ -9,7 +10,7 @@ export function Rules({ onClose }: { onClose: () => void }) {
     <main className="screen rules">
       <div className="screen-head">
         <button className="icon-btn" aria-label="뒤로" onClick={onClose}>
-          ←
+          <IconBack size={22} />
         </button>
         <h2 className="screen-title">게임 설명</h2>
         <span />
@@ -33,8 +34,8 @@ export function Rules({ onClose }: { onClose: () => void }) {
           </li>
           <li>세 라운드 점수를 합쳐서 높은 쪽이 이겨요.</li>
           <li>
-            <b>빠른 대전</b>만 랭크 점수가 바뀌어요. 친구 대전 · 도전장은 경험치와 미션이, 연습은 능력치와 경험치만
-            쌓여요.
+            <b>빠른 대전</b>만 랭크 점수가 바뀌어요. 친구 대전 · 도전장은 경험치와 미션이 쌓이고, 연습은 어디에도
+            기록되지 않아요.
           </li>
         </ul>
       </section>
@@ -45,7 +46,10 @@ export function Rules({ onClose }: { onClose: () => void }) {
           <div className="rule-grid">
             {cat.games.map((g: GameId) => (
               <article key={g} className="card rule-card">
-                <h3>{GAMES[g].name}</h3>
+                <div className="rule-head">
+                  <GameArt game={g} size={44} />
+                  <h3>{GAMES[g].name}</h3>
+                </div>
                 <ul>
                   {GAMES[g].rules.map((r) => (
                     <li key={r}>{r}</li>

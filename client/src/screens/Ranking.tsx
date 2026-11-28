@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { TIERS, seasonName, tierFor, type Leaderboard, type LeaderboardEntry } from '@brain/shared';
 import { request } from '../socket';
+import { RankBadge } from '../icons';
 import type { Game } from '../useGame';
 import { PlayerName, TierBadge } from '../ui';
 
 function Row({ e, me }: { e: LeaderboardEntry; me: boolean }) {
   return (
     <li className={`rank-row ${me ? 'me' : ''}`}>
-      <span className={`rank-no ${e.rank <= 3 ? 'top' : ''}`}>{e.rank <= 3 ? ['🥇', '🥈', '🥉'][e.rank - 1] : e.rank}</span>
+      <RankBadge rank={e.rank} />
       <PlayerName nickname={e.nickname} title={e.title} />
       <TierBadge tier={e.tier} rating={e.rating} />
     </li>

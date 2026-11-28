@@ -1,13 +1,8 @@
 import { useEffect, useState } from 'react';
-import {
-  GAMES,
-  type ChallengeInfo,
-  type FriendInfo,
-  type LeaderboardEntry,
-  type MissionState,
-} from '@brain/shared';
+import { GAMES, type ChallengeInfo, type FriendInfo, type LeaderboardEntry, type MissionState } from '@brain/shared';
 import type { Overlay } from '../App';
 import { request } from '../socket';
+import { IconBook, IconCheck, IconFlame, IconGear, IconTrophy, IconUsers, Logo, RankBadge } from '../icons';
 import type { Game } from '../useGame';
 import { LevelBar, PlayerName, Progress, TierBadge, useIsWide } from '../ui';
 
@@ -96,7 +91,7 @@ export function Home({ game, openOverlay }: { game: Game; openOverlay: (o: Overl
         <div key={m.id} className={`mission ${m.done ? 'done' : ''}`}>
           <div className="mission-top">
             <span>
-              {m.done ? '✅ ' : ''}
+              {m.done && <IconCheck size={16} className="icon ok-icon" />}
               {m.text}
             </span>
             <span className="muted-inline">
@@ -116,16 +111,24 @@ export function Home({ game, openOverlay }: { game: Game; openOverlay: (o: Overl
       {!wide && (
         <header className="home-head">
           <div>
-            {user ? <PlayerName nickname={user.nickname} title={user.title} /> : <span className="muted-inline">접속 중…</span>}
+            {user ? (
+              <PlayerName nickname={user.nickname} title={user.title} />
+            ) : (
+              <span className="muted-inline">접속 중…</span>
+            )}
             {user && (
               <div className="head-meta">
                 <TierBadge tier={user.tier} rating={user.rating} />
-                {user.dayStreak > 0 && <span className="streak">🔥 {user.dayStreak}일 연속</span>}
+                {user.dayStreak > 0 && (
+                  <span className="streak">
+                    <IconFlame size={15} /> {user.dayStreak}일 연속
+                  </span>
+                )}
               </div>
             )}
           </div>
           <button className="icon-btn" aria-label="설정" onClick={() => openOverlay('settings')}>
-            ⚙️
+            <IconGear size={22} />
           </button>
         </header>
       )}
@@ -133,7 +136,9 @@ export function Home({ game, openOverlay }: { game: Game; openOverlay: (o: Overl
       <div className="home-grid">
         <div className="home-main">
           <header className="brand">
-            <div className="logo">⚡</div>
+            <div className="logo">
+              <Logo size={72} />
+            </div>
             <h1>두뇌 배틀</h1>
             {wide && <p className="sub">같은 문제, 20초, 누가 더 빠르고 정확할까?</p>}
           </header>
@@ -208,7 +213,7 @@ export function Home({ game, openOverlay }: { game: Game; openOverlay: (o: Overl
           {!wide && missionCard}
 
           <button className="btn ghost" onClick={() => openOverlay('rules')}>
-            📖 게임 설명 보기
+            <IconBook size={18} /> 게임 설명 보기
           </button>
         </div>
 
@@ -221,11 +226,15 @@ export function Home({ game, openOverlay }: { game: Game; openOverlay: (o: Overl
                     <PlayerName nickname={user.nickname} title={user.title} />
                     <div className="head-meta">
                       <TierBadge tier={user.tier} rating={user.rating} />
-                      {user.dayStreak > 0 && <span className="streak">🔥 {user.dayStreak}일 연속</span>}
+                      {user.dayStreak > 0 && (
+                        <span className="streak">
+                          <IconFlame size={15} /> {user.dayStreak}일 연속
+                        </span>
+                      )}
                     </div>
                   </div>
                   <button className="icon-btn" aria-label="설정" onClick={() => openOverlay('settings')}>
-                    ⚙️
+                    <IconGear size={22} />
                   </button>
                 </div>
                 <LevelBar xp={user.xp} />
@@ -235,7 +244,9 @@ export function Home({ game, openOverlay }: { game: Game; openOverlay: (o: Overl
             {missionCard}
 
             <section className="card side-list">
-              <h3>🏆 이번 시즌 TOP 5</h3>
+              <h3 className="with-icon">
+                <IconTrophy size={18} /> 이번 시즌 TOP 5
+              </h3>
               {top === null ? (
                 <p className="muted small-text">불러오는 중…</p>
               ) : top.length === 0 ? (
@@ -244,7 +255,7 @@ export function Home({ game, openOverlay }: { game: Game; openOverlay: (o: Overl
                 <ol>
                   {top.map((e) => (
                     <li key={e.id} className={e.id === user?.id ? 'me' : ''}>
-                      <span className="rank-no">{e.rank}</span>
+                      <RankBadge rank={e.rank} />
                       <PlayerName nickname={e.nickname} title={e.title} />
                       <TierBadge tier={e.tier} rating={e.rating} />
                     </li>
@@ -254,7 +265,9 @@ export function Home({ game, openOverlay }: { game: Game; openOverlay: (o: Overl
             </section>
 
             <section className="card side-list">
-              <h3>👥 접속 중인 친구</h3>
+              <h3 className="with-icon">
+                <IconUsers size={18} /> 접속 중인 친구
+              </h3>
               {onlineFriends === null ? (
                 <p className="muted small-text">불러오는 중…</p>
               ) : onlineFriends.length === 0 ? (
@@ -265,7 +278,11 @@ export function Home({ game, openOverlay }: { game: Game; openOverlay: (o: Overl
                     <li key={f.id}>
                       <span className="online-dot on" aria-hidden />
                       <PlayerName nickname={f.nickname} title={f.title} />
-                      <button className="btn small primary" disabled={disabled} onClick={() => run(() => game.inviteFriend(f.id))}>
+                      <button
+                        className="btn small primary"
+                        disabled={disabled}
+                        onClick={() => run(() => game.inviteFriend(f.id))}
+                      >
                         대전
                       </button>
                     </li>

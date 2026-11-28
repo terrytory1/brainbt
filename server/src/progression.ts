@@ -110,6 +110,15 @@ function applyToPlayer(
     if (won) challengesWon++;
   }
 
+  // ── 게임별 승패: 같은 라운드에서 상대보다 점수가 높았는지 (상대가 있는 판만)
+  if (opp) {
+    p.rounds.forEach((r, i) => {
+      const theirs = opp.rounds[i];
+      if (!theirs || (r.answered === 0 && theirs.answered === 0)) return;
+      store.addGameRecord(userId, r.game, r.score > theirs.score ? 'win' : r.score < theirs.score ? 'loss' : 'draw');
+    });
+  }
+
   // ── 능력치
   for (const r of played) {
     const prev = store.get<{ ability: number }>('select ability from abilities where user_id = ? and game = ?', userId, r.game);

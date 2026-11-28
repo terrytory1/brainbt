@@ -3,6 +3,7 @@ import { ACHIEVEMENTS, NICKNAME_MAX, seasonName, tierFor, type Profile } from '@
 import type { Overlay } from '../App';
 import { AbilityHistory, AbilityRadar } from '../Charts';
 import { request } from '../socket';
+import { IconGear, IconLock, IconMedal } from '../icons';
 import type { Game } from '../useGame';
 import { LevelBar, TierBadge } from '../ui';
 
@@ -46,7 +47,7 @@ export function ProfileScreen({ game, openOverlay }: { game: Game; openOverlay: 
       <div className="screen-head">
         <h2 className="screen-title">내 정보</h2>
         <button className="icon-btn" aria-label="설정" onClick={() => openOverlay('settings')}>
-          ⚙️
+          <IconGear size={22} />
         </button>
       </div>
 
@@ -140,7 +141,7 @@ export function ProfileScreen({ game, openOverlay }: { game: Game; openOverlay: 
         <ul className="achievements">
           {ACHIEVEMENTS.map((a) => (
             <li key={a.id} className={unlocked.has(a.id) ? 'on' : ''}>
-              <span aria-hidden>{unlocked.has(a.id) ? '🏅' : '🔒'}</span>
+              {unlocked.has(a.id) ? <IconMedal size={22} className="icon medal-icon" /> : <IconLock size={20} />}
               <div>
                 <b>{a.name}</b>
                 <small>{a.desc}</small>

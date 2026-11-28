@@ -3,6 +3,7 @@ import { GAMES, achievementById, missionById, playerLevel, tierFor } from '@brai
 import { sfx } from '../audio';
 import { challengeLink } from '../config';
 import { renderShareCard, shareImage, shareLink } from '../shareCard';
+import { IconCheck, IconGhost, IconMedal, IconShare } from '../icons';
 import type { Game, MatchState } from '../useGame';
 
 export function Result({ game, match }: { game: Game; match: MatchState }) {
@@ -63,7 +64,7 @@ export function Result({ game, match }: { game: Game; match: MatchState }) {
         tierColor: tier.color,
         rating,
       });
-      const how = await shareImage(blob, outcome === 'win' ? '두뇌 배틀에서 이겼어! 🧠' : '두뇌 배틀 한 판 어때? 🧠');
+      const how = await shareImage(blob, outcome === 'win' ? '두뇌 배틀에서 이겼어!' : '두뇌 배틀 한 판 어때?');
       if (how === 'downloaded') game.setNotice('결과 이미지를 저장했어요');
     } catch {
       game.setNotice('이미지를 만들지 못했어요');
@@ -74,7 +75,7 @@ export function Result({ game, match }: { game: Game; match: MatchState }) {
 
   const shareChallenge = async () => {
     if (!r?.challengeId) return;
-    const res = await shareLink(challengeLink(r.challengeId), `내 기록 ${end.totals[me]}점, 넘을 수 있어? 🧠`);
+    const res = await shareLink(challengeLink(r.challengeId), `내 기록 ${end.totals[me]}점, 넘을 수 있어?`);
     if (res === 'copied') game.setNotice('도전장 링크를 복사했어요');
   };
 
@@ -90,7 +91,11 @@ export function Result({ game, match }: { game: Game; match: MatchState }) {
       {end.reason === 'forfeit' && !solo && (
         <p className="muted">{end.winnerId === me ? '상대가 경기를 떠났어요' : '경기를 떠나서 기권 처리됐어요'}</p>
       )}
-      {oppInfo?.isGhost && <p className="muted">👻 {oppInfo.nickname}님의 기록과 대결했어요</p>}
+      {oppInfo?.isGhost && (
+        <p className="muted with-icon center">
+          <IconGhost size={16} /> {oppInfo.nickname}님의 기록과 대결했어요
+        </p>
+      )}
 
       <div className="split result-split">
         <div className="split-main">
@@ -143,21 +148,23 @@ export function Result({ game, match }: { game: Game; match: MatchState }) {
                   {tierBefore && tierAfter && tierBefore.id !== tierAfter.id && (
                     <span className="tier-change">
                       {' '}
-                      {tierBefore.name} → {tierAfter.name} {r.ratingAfter > r.ratingBefore ? '승급! 🎉' : '강등'}
+                      {tierBefore.name} → {tierAfter.name} {r.ratingAfter > r.ratingBefore ? '승급!' : '강등'}
                     </span>
                   )}
                 </p>
               )}
               <p>
                 +{r.xpAfter - r.xpBefore} XP
-                {levelAfter > levelBefore && <b className="up"> · 레벨 업! Lv.{levelAfter} 🎉</b>}
+                {levelAfter > levelBefore && <b className="up"> · 레벨 업! Lv.{levelAfter}</b>}
               </p>
               {r.missionsCompleted.map((id) => (
-                <p key={id}>✅ 미션 완료: {missionById(id)?.text}</p>
+                <p key={id} className="with-icon">
+                  <IconCheck size={18} className="icon ok-icon" /> 미션 완료: {missionById(id)?.text}
+                </p>
               ))}
               {r.achievementsUnlocked.map((id) => (
                 <p key={id}>
-                  🏅 업적 달성: <b>{achievementById(id)?.name}</b>{' '}
+                  <IconMedal size={18} className="icon medal-icon" /> 업적 달성: <b>{achievementById(id)?.name}</b>{' '}
                   <span className="muted-inline small-text">(내 정보에서 칭호로 달 수 있어요)</span>
                 </p>
               ))}
@@ -190,7 +197,13 @@ export function Result({ game, match }: { game: Game; match: MatchState }) {
             {oppRequested && !iRequested && <p className="muted">상대가 재대결을 원해요</p>}
             {!soloPractice && (solo ? end.reason === 'complete' : true) && (
               <button className="btn" disabled={sharing} onClick={share}>
-                {sharing ? '이미지 만드는 중…' : '📸 결과 공유하기'}
+                {sharing ? (
+                  '이미지 만드는 중…'
+                ) : (
+                  <>
+                    <IconShare size={18} /> 결과 공유하기
+                  </>
+                )}
               </button>
             )}
             <button className="btn ghost" onClick={game.leaveMatch}>

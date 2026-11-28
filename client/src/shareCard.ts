@@ -34,7 +34,7 @@ export async function renderShareCard(d: ShareData): Promise<Blob> {
   g.textAlign = 'center';
   g.fillStyle = '#a9a4d6';
   g.font = font(44, 600);
-  g.fillText('⚡ 두뇌 배틀', W / 2, 120);
+  g.fillText('두뇌 배틀', W / 2, 120);
 
   const title = { win: '승리!', lose: '아쉬운 패배', draw: '무승부', record: '도전장 기록' }[d.outcome];
   g.fillStyle = d.outcome === 'win' ? '#ffc531' : '#f4f2ff';

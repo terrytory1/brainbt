@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { startBgm, stopBgm, unlockAudio } from './audio';
 import { useAppHistory, type Tab } from './history';
+import { IconBolt, IconTarget, IconTrophy, IconUser, IconUsers, Logo } from './icons';
 import { useGame } from './useGame';
 import { Home } from './screens/Home';
 import { Waiting } from './screens/Waiting';
@@ -15,12 +16,12 @@ import { Practice } from './screens/Practice';
 
 export type { Overlay, Tab } from './history';
 
-const TABS: { id: Tab; icon: string; label: string }[] = [
-  { id: 'home', icon: '⚡', label: '대전' },
-  { id: 'practice', icon: '🎯', label: '연습' },
-  { id: 'rank', icon: '🏆', label: '랭킹' },
-  { id: 'friends', icon: '👥', label: '친구' },
-  { id: 'profile', icon: '🧠', label: '내 정보' },
+const TABS: { id: Tab; Icon: typeof IconBolt; label: string }[] = [
+  { id: 'home', Icon: IconBolt, label: '대전' },
+  { id: 'practice', Icon: IconTarget, label: '연습' },
+  { id: 'rank', Icon: IconTrophy, label: '랭킹' },
+  { id: 'friends', Icon: IconUsers, label: '친구' },
+  { id: 'profile', Icon: IconUser, label: '내 정보' },
 ];
 
 export function App() {
@@ -67,7 +68,7 @@ export function App() {
       <>
         <nav className="tabs" aria-label="메뉴">
           <span className="nav-brand" aria-hidden>
-            ⚡ 두뇌 배틀
+            <Logo size={24} /> 두뇌 배틀
           </span>
           {TABS.map((t) => (
             <button
@@ -76,7 +77,7 @@ export function App() {
               aria-current={tab === t.id ? 'page' : undefined}
               onClick={() => nav.goTab(t.id)}
             >
-              <span aria-hidden>{t.icon}</span>
+              <t.Icon size={22} />
               {t.label}
             </button>
           ))}

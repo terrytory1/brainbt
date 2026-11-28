@@ -48,6 +48,11 @@ create table if not exists abilities (
   user_id text not null, game text not null, ability real not null, rounds integer not null,
   primary key (user_id, game)
 );
+create table if not exists game_records (
+  user_id text not null, game text not null,
+  wins integer not null default 0, losses integer not null default 0, draws integer not null default 0,
+  primary key (user_id, game)
+);
 create table if not exists ability_daily (
   user_id text not null, date text not null, overall real not null,
   primary key (user_id, date)
@@ -275,6 +280,28 @@ export class Store {
       userId,
     );
     return Object.fromEntries(rows.map((r) => [r.game, Math.round(r.ability)]));
+  }
+
+  /** 게임별 라운드 승패 (그 게임 라운드에서 상대보다 점수가 높았는지) */
+  gameRecords(userId: string): Partial<Record<GameId, { wins: number; losses: number; draws: number }>> {
+    const rows = this.all<{ game: GameId; wins: number; losses: number; draws: number }>(
+      'select game, wins, losses, draws from game_records where user_id = ?',
+      userId,
+    );
+    return Object.fromEntries(rows.map((r) => [r.game, { wins: r.wins, losses: r.losses, draws: r.draws }]));
+  }
+
+  addGameRecord(userId: string, game: GameId, result: 'win' | 'loss' | 'draw'): void {
+    this.run(
+      `insert into game_records (user_id, game, wins, losses, draws) values (?, ?, ?, ?, ?)
+       on conflict (user_id, game) do update set
+         wins = wins + excluded.wins, losses = losses + excluded.losses, draws = draws + excluded.draws`,
+      userId,
+      game,
+      result === 'win' ? 1 : 0,
+      result === 'loss' ? 1 : 0,
+      result === 'draw' ? 1 : 0,
+    );
   }
 
   // ───────────── 친구 ─────────────

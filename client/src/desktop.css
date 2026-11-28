@@ -6,7 +6,7 @@
 .home-grid,
 .profile-grid,
 .practice-top,
-.practice-cats,
+
 .rule-grid {
   display: flex;
   flex-direction: column;
@@ -196,16 +196,18 @@
     align-items: center;
   }
   .practice-top .btn.big {
-    padding: 0 18px;
+    padding: 16px 18px;
   }
-  .practice-cats {
+  /* 연습: 분야마다 한 줄, 카드는 가로로 (한 줄 최대 3개 폭) */
+  .practice-strip {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
-    align-items: start;
+    overflow: visible;
+    margin: 0;
+    padding: 4px 0;
   }
-  .practice-games {
-    grid-template-columns: 1fr;
+  .practice-strip .practice-game {
+    width: auto;
   }
 
   /* 게임 설명: 카드 격자 */

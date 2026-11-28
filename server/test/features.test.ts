@@ -100,6 +100,12 @@ describe('랭크 · 성장', () => {
     expect(profile).toMatchObject({ plays: 1, wins: 1, losses: 0 });
     expect(profile.user.dayStreak).toBe(1);
     expect(Object.keys(profile.abilities).length).toBe(3);
+    // 게임별 승패: 3라운드 모두 이겼다
+    const records = Object.values(profile.gameRecords);
+    expect(records).toHaveLength(3);
+    expect(records.every((r) => r!.wins === 1 && r!.losses === 0)).toBe(true);
+    const bProfile = await get<Profile>(b.c.emitWithAck('profile:get'), 'profile');
+    expect(Object.values(bProfile.gameRecords).every((r) => r!.losses === 1)).toBe(true);
     expect(profile.history).toHaveLength(1);
     expect(profile.missions).toHaveLength(3);
 

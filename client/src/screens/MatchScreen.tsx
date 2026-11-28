@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EMOTES, GAMES, generateQuestion } from '@brain/shared';
 import { sfx } from '../audio';
+import { GameArt, IconBot, IconGhost, IconTarget } from '../icons';
 import type { Game, MatchState } from '../useGame';
 import { PlayerName } from '../ui';
 import { GameView } from './GameView';
@@ -37,10 +38,7 @@ export function MatchScreen({ game, match, onLeave }: { game: Game; match: Match
   const remaining = round ? Math.max(0, match.localEnd - Math.max(now, match.localStart)) : 0;
   const count = countdown ? Math.ceil((match.localStart - now) / 1000) : 0;
 
-  const question = useMemo(
-    () => (round ? generateQuestion(round.game, round.seed, match.q) : null),
-    [round, match.q],
-  );
+  const question = useMemo(() => (round ? generateQuestion(round.game, round.seed, match.q) : null), [round, match.q]);
 
   // 카운트다운 효과음: 3, 2, 1 → 시작
   useEffect(() => {
@@ -107,7 +105,9 @@ export function MatchScreen({ game, match, onLeave }: { game: Game; match: Match
               </>
             ) : (
               <>
-                <span className="name">🎯 혼자 연습</span>
+                <span className="name with-icon">
+                  <IconTarget size={16} /> 혼자 연습
+                </span>
                 {match.combo >= 2 && <span className="muted-inline small-text">콤보 {match.combo}</span>}
               </>
             )}
@@ -115,8 +115,8 @@ export function MatchScreen({ game, match, onLeave }: { game: Game; match: Match
         ) : (
           <div className="player opp">
             <span className="name">
-              {opp.isBot && '🤖 '}
-              {opp.isGhost && '👻 '}
+              {opp.isBot && <IconBot size={16} />}
+              {opp.isGhost && <IconGhost size={16} />}
               {opp.nickname}
             </span>
             <span className="score">{match.oppScore}</span>
@@ -144,6 +144,7 @@ export function MatchScreen({ game, match, onLeave }: { game: Game; match: Match
 
         {countdown && round && (
           <div className="intro">
+            <GameArt game={round.game} size={84} />
             <h2>{GAMES[round.game].name}</h2>
             <p>{GAMES[round.game].instruction}</p>
             <ul className="intro-rules">

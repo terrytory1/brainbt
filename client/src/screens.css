@@ -164,17 +164,33 @@
   border-color: #ff5a5f88;
   color: #ffb3b5;
 }
-.practice-games {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+/* 연습: 분야마다 한 줄, 카드는 가로로 놓고 폰에서는 옆으로 밀어서 본다 */
+.practice-row .section-title {
+  margin-bottom: 8px;
+}
+.practice-strip {
+  display: flex;
   gap: 10px;
-  margin-top: 8px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  /* 카드 그림자/테두리가 잘리지 않게, 화면 끝까지 밀리게 */
+  margin: 0 -16px;
+  padding: 4px 16px;
+}
+.practice-strip::-webkit-scrollbar {
+  display: none;
+}
+.practice-strip .practice-game {
+  flex: 0 0 auto;
+  width: 160px;
+  scroll-snap-align: start;
 }
 .practice-game {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: 6px;
   text-align: left;
   background: var(--card);
   border: 1px solid var(--line);
@@ -202,14 +218,120 @@
   font-size: 0.8rem;
   line-height: 1.35;
 }
-.practice-game .ability {
-  margin-top: 6px;
-  font-size: 0.8rem;
+.practice-game .record {
+  margin-top: auto;
+  padding-top: 4px;
+  font-size: 0.82rem;
   color: var(--muted);
 }
-.practice-game .ability b {
-  color: var(--primary2);
-  font-size: 0.95rem;
+.practice-game .record b {
+  font-size: 0.9rem;
+}
+.practice-game .record .w {
+  color: var(--ok);
+}
+.practice-game .record .l {
+  color: #ff8f93;
+}
+
+/* ───────────── 아이콘 ───────────── */
+.icon {
+  display: inline-block;
+  vertical-align: -0.2em;
+  flex-shrink: 0;
+}
+.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+h3.with-icon {
+  display: flex;
+}
+.center {
+  justify-content: center;
+  width: 100%;
+}
+.ok-icon {
+  color: var(--ok);
+}
+.medal-icon {
+  color: var(--warn);
+}
+.btn .icon {
+  margin-right: 4px;
+}
+.streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.mission-top span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.rewards p.with-icon {
+  display: flex;
+}
+.achievements li .icon {
+  color: var(--muted);
+}
+.achievements li.on .icon {
+  color: var(--warn);
+}
+.player .name .icon {
+  margin-right: 4px;
+  color: var(--muted);
+}
+.logo-svg {
+  display: block;
+  margin: 0 auto;
+  filter: drop-shadow(0 6px 18px #ff8a4c55);
+}
+.nav-brand .logo-svg {
+  display: inline-block;
+  margin: 0 4px 0 0;
+  vertical-align: -0.3em;
+  filter: none;
+}
+.game-art {
+  display: block;
+  flex-shrink: 0;
+  border-radius: 16px;
+}
+.intro .game-art {
+  margin: 0 auto 12px;
+  filter: drop-shadow(0 8px 22px #0006);
+}
+.rule-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.rank-medal {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: #1a1636;
+  font-weight: 900;
+  font-size: 0.9rem;
+  justify-self: center;
+  box-shadow: inset 0 -2px 0 #0003;
+}
+.side-list .rank-medal {
+  width: 22px;
+  height: 22px;
+  font-size: 0.75rem;
+}
+.target {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.count-grid span {
+  color: var(--text);
 }
 
 /* 홈 */

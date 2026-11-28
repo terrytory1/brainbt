@@ -1,5 +1,6 @@
 import { sfx } from '../audio';
 import { APP_VERSION } from '../config';
+import { IconBack } from '../icons';
 import { updateSettings, vibrate } from '../storage';
 import { Toggle, useSettings } from '../ui';
 
@@ -10,7 +11,7 @@ export function SettingsScreen({ onClose }: { onClose: () => void }) {
     <main className="screen narrow">
       <div className="screen-head">
         <button className="icon-btn" aria-label="뒤로" onClick={onClose}>
-          ←
+          <IconBack size={22} />
         </button>
         <h2 className="screen-title">설정</h2>
         <span />

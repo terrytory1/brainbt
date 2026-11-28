@@ -1,5 +1,6 @@
 import type { PointerEvent } from 'react';
 import { ARROWS, COLORS, type Question } from '@brain/shared';
+import { Shape } from '../icons';
 
 const RULE_LABEL = { parity: '홀수? 짝수?', size: '5보다 작다? 크다?' } as const;
 
@@ -94,11 +95,14 @@ export function GameView({ question, onChoice }: { question: Question; onChoice:
       return (
         <div className="gv">
           <div className="prompt small">
-            <span className="target">{question.target}</span> 몇 개?
+            <span className="target">
+              <Shape symbol={question.target} />
+            </span>{' '}
+            몇 개?
           </div>
           <div className="count-grid" style={{ gridTemplateColumns: `repeat(${question.columns}, 1fr)` }}>
             {question.cells.map((c, i) => (
-              <span key={i}>{c}</span>
+              <span key={i}>{c && <Shape symbol={c} size="60%" />}</span>
             ))}
           </div>
           <div className="row4">
@@ -114,7 +118,9 @@ export function GameView({ question, onChoice }: { question: Question; onChoice:
       return (
         <div className="gv">
           <div className="prompt small">{question.first ? '이 그림을 기억하세요' : '바로 전 그림과 같나요?'}</div>
-          <div className="nback-card">{question.symbol}</div>
+          <div className="nback-card">
+            <Shape symbol={question.symbol} size="55%" />
+          </div>
           <div className={question.first ? 'stack' : 'row2'}>
             {question.choices.map((c, i) => (
               <button key={i} className="choice" onPointerDown={press(i)}>

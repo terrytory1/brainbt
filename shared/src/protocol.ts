@@ -67,6 +67,8 @@ export interface Profile {
   draws: number;
   bestWinStreak: number;
   abilities: Partial<Record<GameId, number>>;
+  /** 게임별 라운드 승패 */
+  gameRecords: Partial<Record<GameId, { wins: number; losses: number; draws: number }>>;
   /** 최근 날짜별 전체 능력치 (오래된 것 → 최근) */
   history: { date: string; overall: number }[];
   achievements: { id: string; unlockedAt: number }[];

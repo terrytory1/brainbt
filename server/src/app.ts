@@ -267,6 +267,7 @@ export function createGameServer(opts: GameServerOptions = {}) {
       draws: u.draws,
       bestWinStreak: u.best_win_streak,
       abilities: store.abilities(userId),
+      gameRecords: store.gameRecords(userId),
       history: store
         .all<{ date: string; overall: number }>(
           'select date, overall from ability_daily where user_id = ? order by date desc limit 14',

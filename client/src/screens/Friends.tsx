@@ -3,6 +3,7 @@ import { GAMES, type ChallengeInfo, type FriendInfo, type SocialState } from '@b
 import { challengeLink } from '../config';
 import { shareLink } from '../shareCard';
 import { request } from '../socket';
+import { IconClose } from '../icons';
 import type { Game } from '../useGame';
 import { PlayerName, TierBadge, timeAgo } from '../ui';
 
@@ -47,7 +48,7 @@ export function Friends({ game }: { game: Game }) {
   };
 
   const shareChallenge = async (c: ChallengeInfo) => {
-    const r = await shareLink(challengeLink(c.id), `내 기록 ${c.score}점, 넘을 수 있어? 🧠`);
+    const r = await shareLink(challengeLink(c.id), `내 기록 ${c.score}점, 넘을 수 있어?`);
     if (r === 'copied') setNotice('도전장 링크를 복사했어요');
   };
 
@@ -119,7 +120,7 @@ export function Friends({ game }: { game: Game }) {
                         도전장
                       </button>
                       <button className="icon-btn small" aria-label={`${f.nickname} 삭제`} onClick={() => remove(f)}>
-                        ✕
+                        <IconClose size={16} />
                       </button>
                     </div>
                   </li>
