@@ -14,7 +14,8 @@ export function useIsWide(): boolean {
     () => window.matchMedia(WIDE_QUERY).matches,
   );
 }
-import { TIERS, playerLevel, type TierId } from '@brain/shared';
+import { TIERS, playerLevel, type Look, type TierId } from '@brain/shared';
+import { Avatar, titleColor } from './look';
 import { getSettings, subscribeSettings } from './storage';
 
 export function useSettings() {
@@ -62,16 +63,50 @@ export function Progress({ value, max }: { value: number; max: number }) {
   );
 }
 
-export function PlayerName({ nickname, title }: { nickname: string; title?: string | null }) {
+/** 이름 + (있으면) 아바타·칭호. 칭호 색은 꾸미기에서 고른 색 */
+export function PlayerName({
+  nickname,
+  title,
+  look,
+  avatarSize = 26,
+}: {
+  nickname: string;
+  title?: string | null;
+  look?: Look;
+  avatarSize?: number;
+}) {
+  const color = titleColor(look);
   return (
     <span className="player-name">
-      {title && <span className="title-chip">{title}</span>}
-      {nickname}
+      {look && avatarSize > 0 && <Avatar look={look} size={avatarSize} />}
+      {title && (
+        <span className="title-chip" style={{ color, background: `${color}26` }}>
+          {title}
+        </span>
+      )}
+      <span className="nick">{nickname}</span>
     </span>
   );
 }
 
-export function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+export function Coins({ n }: { n: number }) {
+  return (
+    <span className="coins" aria-label={`코인 ${n}개`}>
+      <span className="coin-dot" aria-hidden />
+      {n.toLocaleString()}
+    </span>
+  );
+}
+
+export function Toggle({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
   return (
     <label className="toggle">
       <span>{label}</span>

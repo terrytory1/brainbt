@@ -5,7 +5,8 @@ import { AbilityHistory, AbilityRadar } from '../Charts';
 import { request } from '../socket';
 import { IconGear, IconLock, IconMedal } from '../icons';
 import type { Game } from '../useGame';
-import { LevelBar, TierBadge } from '../ui';
+import { Avatar } from '../look';
+import { Coins, LevelBar, PlayerName, TierBadge } from '../ui';
 
 export function ProfileScreen({ game, openOverlay }: { game: Game; openOverlay: (o: Overlay) => void }) {
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -54,6 +55,18 @@ export function ProfileScreen({ game, openOverlay }: { game: Game; openOverlay: 
       <div className="profile-grid">
         <div className="profile-col">
           <section className="card">
+            <div className="me-hero">
+              <Avatar look={user?.look ?? u.look} size={64} />
+              <div>
+                <PlayerName nickname={u.nickname} title={u.title} look={user?.look ?? u.look} avatarSize={0} />
+                <div className="with-icon">
+                  <Coins n={user?.coins ?? u.coins} />
+                </div>
+              </div>
+              <button className="btn small primary" onClick={() => openOverlay('shop')}>
+                상점
+              </button>
+            </div>
             <form
               className="join"
               onSubmit={(e) => {

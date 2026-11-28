@@ -4,7 +4,10 @@ import { sfx } from '../audio';
 import { challengeLink } from '../config';
 import { renderShareCard, shareImage, shareLink } from '../shareCard';
 import { IconCheck, IconGhost, IconMedal, IconShare } from '../icons';
+import { WinEffect } from '../look';
 import type { Game, MatchState } from '../useGame';
+import { Coins } from '../ui';
+import { ReportDialog } from './ReportDialog';
 
 export function Result({ game, match }: { game: Game; match: MatchState }) {
   const end = match.matchEnd!;
@@ -20,6 +23,9 @@ export function Result({ game, match }: { game: Game; match: MatchState }) {
 
   const outcome = solo ? 'record' : end.winnerId === null ? 'draw' : end.winnerId === me ? 'win' : 'lose';
   const soloPractice = solo && mode === 'practice';
+  const [reporting, setReporting] = useState(false);
+  /** 사람 상대만 신고·차단 (봇·녹화 기록 제외) */
+  const canReport = !!oppInfo && !oppInfo.isBot && !oppInfo.isGhost;
   const title =
     mode === 'challenge'
       ? { win: '도전 성공!', lose: '도전 실패', draw: '무승부', record: '' }[outcome]
@@ -153,8 +159,14 @@ export function Result({ game, match }: { game: Game; match: MatchState }) {
                   )}
                 </p>
               )}
-              <p>
+              <p className="with-icon">
                 +{r.xpAfter - r.xpBefore} XP
+                {r.coinsAfter > r.coinsBefore && (
+                  <>
+                    {' · '}
+                    <Coins n={r.coinsAfter - r.coinsBefore} /> 코인
+                  </>
+                )}
                 {levelAfter > levelBefore && <b className="up"> · 레벨 업! Lv.{levelAfter}</b>}
               </p>
               {r.missionsCompleted.map((id) => (
@@ -209,9 +221,22 @@ export function Result({ game, match }: { game: Game; match: MatchState }) {
             <button className="btn ghost" onClick={game.leaveMatch}>
               홈으로
             </button>
+            {canReport && (
+              <button className="link-btn report-link" onClick={() => setReporting(true)}>
+                {name(opp)}님 신고 · 차단
+              </button>
+            )}
           </div>
         </div>
       </div>
+      {outcome === 'win' && game.user && <WinEffect effect={game.user.look.winEffect} />}
+      {reporting && oppInfo && (
+        <ReportDialog
+          target={{ id: oppInfo.id, nickname: oppInfo.nickname }}
+          onClose={() => setReporting(false)}
+          onNotice={game.setNotice}
+        />
+      )}
     </main>
   );
 }

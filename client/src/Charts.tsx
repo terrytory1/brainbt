@@ -19,7 +19,9 @@ export function AbilityRadar({ abilities }: { abilities: Partial<Record<GameId, 
     return [c + Math.cos(a) * r * (v / 100), c + Math.sin(a) * r * (v / 100)] as const;
   };
   // 아직 안 해 본 게임은 0점처럼 보이면 오해가 생기므로, 해 본 게임끼리만 잇는다
-  const known = AXES.map((g, i) => [i, abilities[g]] as const).filter((x): x is readonly [number, number] => x[1] !== undefined);
+  const known = AXES.map((g, i) => [i, abilities[g]] as const).filter(
+    (x): x is readonly [number, number] => x[1] !== undefined,
+  );
   const poly = known.length >= 3 ? known.map(([i, v]) => point(i, v).join(',')).join(' ') : null;
 
   if (table)
@@ -51,11 +53,7 @@ export function AbilityRadar({ abilities }: { abilities: Partial<Record<GameId, 
     <div className="chart">
       <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label="게임별 능력치 그래프">
         {[25, 50, 75, 100].map((ring) => (
-          <polygon
-            key={ring}
-            points={AXES.map((_, i) => point(i, ring).join(',')).join(' ')}
-            className="chart-grid"
-          />
+          <polygon key={ring} points={AXES.map((_, i) => point(i, ring).join(',')).join(' ')} className="chart-grid" />
         ))}
         {AXES.map((_, i) => {
           const [x, y] = point(i, 100);
@@ -95,8 +93,7 @@ export function AbilityRadar({ abilities }: { abilities: Partial<Record<GameId, 
 
 export function AbilityHistory({ history }: { history: { date: string; overall: number }[] }) {
   const [hover, setHover] = useState<number | null>(null);
-  if (history.length < 2)
-    return <p className="muted">며칠 더 플레이하면 날짜별 변화가 그래프로 보여요.</p>;
+  if (history.length < 2) return <p className="muted">며칠 더 플레이하면 날짜별 변화가 그래프로 보여요.</p>;
 
   const w = 320;
   const h = 150;
@@ -140,11 +137,15 @@ export function AbilityHistory({ history }: { history: { date: string; overall: 
           {label(history[last].date)}
         </text>
         <path d={path} className="chart-line" />
-        {hover !== null && (
-          <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={h - pad.b} className="chart-crosshair" />
-        )}
+        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={h - pad.b} className="chart-crosshair" />}
         {history.map((p, i) => (
-          <circle key={p.date} cx={x(i)} cy={y(p.overall)} r={i === hover || i === last ? 4 : 2.5} className="chart-dot" />
+          <circle
+            key={p.date}
+            cx={x(i)}
+            cy={y(p.overall)}
+            r={i === hover || i === last ? 4 : 2.5}
+            className="chart-dot"
+          />
         ))}
         {hover === null && (
           <text x={x(last)} y={y(history[last].overall) - 10} textAnchor="end" className="chart-value">

@@ -9,7 +9,7 @@ function Row({ e, me }: { e: LeaderboardEntry; me: boolean }) {
   return (
     <li className={`rank-row ${me ? 'me' : ''}`}>
       <RankBadge rank={e.rank} />
-      <PlayerName nickname={e.nickname} title={e.title} />
+      <PlayerName nickname={e.nickname} title={e.title} look={e.look} />
       <TierBadge tier={e.tier} rating={e.rating} />
     </li>
   );

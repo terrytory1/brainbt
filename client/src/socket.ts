@@ -16,7 +16,7 @@ const hello: ClientHello = {
   protocol: PROTOCOL_VERSION,
   platform: PLATFORM,
   appVersion: APP_VERSION,
-  token: load(TOKEN_KEY) ?? undefined,
+  token: load(TOKEN_KEY) || undefined,
 };
 
 export const socket: ClientSocket = io(SERVER_URL, { transports: ['websocket'], auth: hello });
@@ -27,6 +27,18 @@ socket.on('session', (s) => {
   save(TOKEN_KEY, s.token);
   socket.auth = { ...hello, token: s.token };
 });
+
+/** 구글 로그인으로 다른(기존) 계정으로 바꿀 때: 새 토큰을 저장하고 처음부터 다시 접속 */
+export function switchAccount(token: string): void {
+  save(TOKEN_KEY, token);
+  location.reload();
+}
+
+/** 이 기기에서 로그아웃: 토큰을 지우면 다음 접속 때 새 게스트 계정이 된다 */
+export function signOutDevice(): void {
+  save(TOKEN_KEY, '');
+  location.reload();
+}
 
 /** 서버가 이 시간 안에 응답하지 않으면 실패로 처리 (버튼이 무한정 멈춰 있지 않게) */
 const ACK_TIMEOUT_MS = 8000;

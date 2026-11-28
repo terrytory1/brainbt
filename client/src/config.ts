@@ -14,6 +14,19 @@ export const PUBLIC_URL: string = (import.meta.env.VITE_PUBLIC_URL || location.o
 
 export const APP_VERSION: string = __APP_VERSION__;
 
+/** 구글 로그인 OAuth 웹 클라이언트 ID (서버의 GOOGLE_CLIENT_ID 와 같은 값). 없으면 버튼 대신 안내 */
+export const GOOGLE_CLIENT_ID: string | undefined = import.meta.env.VITE_GOOGLE_CLIENT_ID || undefined;
+
+/** 애드센스: 게시자 ID(ca-pub-…)와 광고 단위 ID. 없으면 광고를 띄우지 않는다 */
+export const ADSENSE = {
+  client: import.meta.env.VITE_ADSENSE_CLIENT || undefined,
+  bannerSlot: import.meta.env.VITE_ADSENSE_SLOT_BANNER || undefined,
+  railSlot: import.meta.env.VITE_ADSENSE_SLOT_RAIL || undefined,
+};
+
+/** 광고 자리 미리보기: 실제 광고 대신 회색 상자로 자리만 보여준다 (애드센스 승인 전 레이아웃 확인용) */
+export const ADS_PREVIEW: boolean = import.meta.env.VITE_ADS_PREVIEW === '1';
+
 /** Capacitor 앱 안이면 네이티브 플랫폼, 아니면 web (Capacitor 패키지 없이 감지) */
 export function detectPlatform(): Platform {
   const cap = (window as { Capacitor?: { getPlatform?: () => string } }).Capacitor;

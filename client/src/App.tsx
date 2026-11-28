@@ -13,6 +13,9 @@ import { ProfileScreen } from './screens/Profile';
 import { SettingsScreen } from './screens/Settings';
 import { Rules } from './screens/Rules';
 import { Practice } from './screens/Practice';
+import { Shop } from './screens/Shop';
+import { Legal } from './screens/Legal';
+import { AdSlot } from './ads';
 
 export type { Overlay, Tab } from './history';
 
@@ -51,6 +54,9 @@ export function App() {
 
   if (game.updateRequired) return <UpdateRequired />;
 
+  // 계정 정보를 받기 전에는 광고를 띄우지 않는다 (광고 제거 구매자에게 잠깐 보였다 사라지는 것 방지)
+  const showAds = !!game.user && !game.user.noAds;
+
   let screen;
   if (view.name === 'match' && game.match)
     screen = <MatchScreen game={game} match={game.match} onLeave={nav.requestLeave} />;
@@ -61,7 +67,10 @@ export function App() {
   else if (view.name === 'room')
     screen = <Waiting title="친구를 기다리는 중…" code={view.code} onCancel={game.cancelWaiting} />;
   else if (overlay === 'rules') screen = <Rules onClose={nav.closeOverlay} />;
-  else if (overlay === 'settings') screen = <SettingsScreen onClose={nav.closeOverlay} />;
+  else if (overlay === 'settings')
+    screen = <SettingsScreen game={game} onClose={nav.closeOverlay} openOverlay={nav.openOverlay} />;
+  else if (overlay === 'shop') screen = <Shop game={game} onClose={nav.closeOverlay} />;
+  else if (overlay === 'privacy' || overlay === 'terms') screen = <Legal doc={overlay} onClose={nav.closeOverlay} />;
   else {
     // 메뉴는 DOM 상 맨 위. 폰/태블릿(터치)에서는 CSS로 화면 아래에 고정, PC(마우스)에서는 위에 둔다
     screen = (
@@ -83,12 +92,21 @@ export function App() {
           ))}
         </nav>
         <div className="tab-body">
+          {/* 광고: 위·아래 배너, 넓은 화면은 양옆 세로 광고 (광고 제거 구매 시 없음, 게임 화면에는 없음) */}
+          {showAds && <AdSlot kind="banner" className="ad-top" />}
           {tab === 'home' && <Home game={game} openOverlay={nav.openOverlay} />}
           {tab === 'practice' && <Practice game={game} openOverlay={nav.openOverlay} />}
           {tab === 'rank' && <Ranking game={game} />}
           {tab === 'friends' && <Friends game={game} />}
           {tab === 'profile' && <ProfileScreen game={game} openOverlay={nav.openOverlay} />}
+          {showAds && <AdSlot kind="banner" className="ad-bottom" />}
         </div>
+        {showAds && (
+          <>
+            <AdSlot kind="rail" className="ad-rail-left" />
+            <AdSlot kind="rail" className="ad-rail-right" />
+          </>
+        )}
       </>
     );
   }

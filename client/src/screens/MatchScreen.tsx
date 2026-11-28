@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { EMOTES, GAMES, generateQuestion } from '@brain/shared';
 import { sfx } from '../audio';
 import { GameArt, IconBot, IconGhost, IconTarget } from '../icons';
+import { Avatar } from '../look';
 import type { Game, MatchState } from '../useGame';
 import { PlayerName } from '../ui';
 import { GameView } from './GameView';
@@ -83,7 +84,7 @@ export function MatchScreen({ game, match, onLeave }: { game: Game; match: Match
       <header className="hud">
         <div className="player me">
           <span className="name">
-            <PlayerName nickname={me.nickname} title={me.title} />
+            <PlayerName nickname={me.nickname} title={me.title} look={me.look} avatarSize={22} />
           </span>
           <span className="score">{match.myScore}</span>
           <div className="emote-float left" aria-live="polite">
@@ -114,10 +115,11 @@ export function MatchScreen({ game, match, onLeave }: { game: Game; match: Match
           </div>
         ) : (
           <div className="player opp">
-            <span className="name">
+            <span className="name opp-name">
               {opp.isBot && <IconBot size={16} />}
               {opp.isGhost && <IconGhost size={16} />}
-              {opp.nickname}
+              {opp.look && !opp.isBot ? <Avatar look={opp.look} size={22} /> : null}
+              <span className="nick">{opp.nickname}</span>
             </span>
             <span className="score">{match.oppScore}</span>
             {!match.opponentConnected && <span className="conn-lost">연결 끊김…</span>}

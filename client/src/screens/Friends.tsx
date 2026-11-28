@@ -3,7 +3,8 @@ import { GAMES, type ChallengeInfo, type FriendInfo, type SocialState } from '@b
 import { challengeLink } from '../config';
 import { shareLink } from '../shareCard';
 import { request } from '../socket';
-import { IconClose } from '../icons';
+import { IconMore } from '../icons';
+import { ReportDialog } from './ReportDialog';
 import type { Game } from '../useGame';
 import { PlayerName, TierBadge, timeAgo } from '../ui';
 
@@ -28,6 +29,15 @@ export function Friends({ game }: { game: Game }) {
     if (!r.ok) return setNotice(r.error);
     setNotice(`${r.friend.nickname}님과 친구가 됐어요`);
     setCode('');
+    void reload();
+  };
+
+  const [menuFor, setMenuFor] = useState<FriendInfo | null>(null);
+  const [reportFor, setReportFor] = useState<FriendInfo | null>(null);
+
+  const unblock = async (b: { id: string; nickname: string }) => {
+    await request('unblock', b.id);
+    setNotice(`${b.nickname}님 차단을 풀었어요`);
     void reload();
   };
 
@@ -102,7 +112,7 @@ export function Friends({ game }: { game: Game }) {
                         aria-label={f.online ? '접속 중' : '오프라인'}
                       />
                       <div>
-                        <PlayerName nickname={f.nickname} title={f.title} />
+                        <PlayerName nickname={f.nickname} title={f.title} look={f.look} />
                         <div className="muted-inline small-text">
                           <TierBadge tier={f.tier} /> · 나와 {f.wins}승 {f.losses}패{f.draws ? ` ${f.draws}무` : ''}
                         </div>
@@ -119,8 +129,12 @@ export function Friends({ game }: { game: Game }) {
                       <button className="btn small" onClick={() => game.createChallenge(f.id)}>
                         도전장
                       </button>
-                      <button className="icon-btn small" aria-label={`${f.nickname} 삭제`} onClick={() => remove(f)}>
-                        <IconClose size={16} />
+                      <button
+                        className="icon-btn small"
+                        aria-label={`${f.nickname} 더 보기`}
+                        onClick={() => setMenuFor(f)}
+                      >
+                        <IconMore size={18} />
                       </button>
                     </div>
                   </li>
@@ -182,10 +196,64 @@ export function Friends({ game }: { game: Game }) {
                   </li>
                 ))}
               </ul>
+
+              {social.blocked.length > 0 && (
+                <>
+                  <h3 className="section-title">차단한 사람</h3>
+                  <ul className="challenge-list">
+                    {social.blocked.map((b) => (
+                      <li key={b.id} className="challenge">
+                        <span>{b.nickname}</span>
+                        <button className="btn small" onClick={() => unblock(b)}>
+                          차단 풀기
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </>
           )}
         </aside>
       </div>
+
+      {menuFor && (
+        <div className="overlay" role="dialog" aria-label={`${menuFor.nickname} 메뉴`} onClick={() => setMenuFor(null)}>
+          <div className="dialog card" onClick={(e) => e.stopPropagation()}>
+            <h3>{menuFor.nickname}</h3>
+            <button
+              className="btn"
+              onClick={() => {
+                const f = menuFor;
+                setMenuFor(null);
+                void remove(f);
+              }}
+            >
+              친구 삭제
+            </button>
+            <button
+              className="btn danger"
+              onClick={() => {
+                setReportFor(menuFor);
+                setMenuFor(null);
+              }}
+            >
+              신고 · 차단
+            </button>
+            <button className="btn ghost" onClick={() => setMenuFor(null)}>
+              닫기
+            </button>
+          </div>
+        </div>
+      )}
+      {reportFor && (
+        <ReportDialog
+          target={reportFor}
+          onClose={() => setReportFor(null)}
+          onNotice={setNotice}
+          onBlocked={() => void reload()}
+        />
+      )}
     </main>
   );
 }

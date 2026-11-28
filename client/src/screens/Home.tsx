@@ -4,7 +4,7 @@ import type { Overlay } from '../App';
 import { request } from '../socket';
 import { IconBook, IconCheck, IconFlame, IconGear, IconTrophy, IconUsers, Logo, RankBadge } from '../icons';
 import type { Game } from '../useGame';
-import { LevelBar, PlayerName, Progress, TierBadge, useIsWide } from '../ui';
+import { Coins, LevelBar, PlayerName, Progress, TierBadge, useIsWide } from '../ui';
 
 function urlParam(name: string): string {
   return new URLSearchParams(location.search).get(name) ?? '';
@@ -112,7 +112,7 @@ export function Home({ game, openOverlay }: { game: Game; openOverlay: (o: Overl
         <header className="home-head">
           <div>
             {user ? (
-              <PlayerName nickname={user.nickname} title={user.title} />
+              <PlayerName nickname={user.nickname} title={user.title} look={user.look} avatarSize={34} />
             ) : (
               <span className="muted-inline">접속 중…</span>
             )}
@@ -124,6 +124,7 @@ export function Home({ game, openOverlay }: { game: Game; openOverlay: (o: Overl
                     <IconFlame size={15} /> {user.dayStreak}일 연속
                   </span>
                 )}
+                <Coins n={user.coins} />
               </div>
             )}
           </div>
@@ -223,7 +224,7 @@ export function Home({ game, openOverlay }: { game: Game; openOverlay: (o: Overl
               <section className="card me-card">
                 <div className="me-top">
                   <div>
-                    <PlayerName nickname={user.nickname} title={user.title} />
+                    <PlayerName nickname={user.nickname} title={user.title} look={user.look} avatarSize={34} />
                     <div className="head-meta">
                       <TierBadge tier={user.tier} rating={user.rating} />
                       {user.dayStreak > 0 && (
@@ -231,6 +232,7 @@ export function Home({ game, openOverlay }: { game: Game; openOverlay: (o: Overl
                           <IconFlame size={15} /> {user.dayStreak}일 연속
                         </span>
                       )}
+                      <Coins n={user.coins} />
                     </div>
                   </div>
                   <button className="icon-btn" aria-label="설정" onClick={() => openOverlay('settings')}>
@@ -256,7 +258,7 @@ export function Home({ game, openOverlay }: { game: Game; openOverlay: (o: Overl
                   {top.map((e) => (
                     <li key={e.id} className={e.id === user?.id ? 'me' : ''}>
                       <RankBadge rank={e.rank} />
-                      <PlayerName nickname={e.nickname} title={e.title} />
+                      <PlayerName nickname={e.nickname} title={e.title} look={e.look} />
                       <TierBadge tier={e.tier} rating={e.rating} />
                     </li>
                   ))}
@@ -277,7 +279,7 @@ export function Home({ game, openOverlay }: { game: Game; openOverlay: (o: Overl
                   {onlineFriends.map((f) => (
                     <li key={f.id}>
                       <span className="online-dot on" aria-hidden />
-                      <PlayerName nickname={f.nickname} title={f.title} />
+                      <PlayerName nickname={f.nickname} title={f.title} look={f.look} />
                       <button
                         className="btn small primary"
                         disabled={disabled}

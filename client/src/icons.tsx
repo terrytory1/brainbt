@@ -357,3 +357,11 @@ export function GameArt({ game, size = 56 }: { game: GameId; size?: number }) {
     </svg>
   );
 }
+
+export const IconMore = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="5" cy="12" r="1.3" fill="currentColor" />
+    <circle cx="12" cy="12" r="1.3" fill="currentColor" />
+    <circle cx="19" cy="12" r="1.3" fill="currentColor" />
+  </Svg>
+);

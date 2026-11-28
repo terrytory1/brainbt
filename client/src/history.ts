@@ -9,7 +9,7 @@ import type { Game } from './useGame';
  */
 
 export type Tab = 'home' | 'practice' | 'rank' | 'friends' | 'profile';
-export type Overlay = 'rules' | 'settings' | null;
+export type Overlay = 'rules' | 'settings' | 'shop' | 'privacy' | 'terms' | null;
 
 interface Entry {
   tab: Tab;
@@ -26,7 +26,13 @@ const TAB_PATHS: Record<Tab, string> = {
   friends: '/friends',
   profile: '/me',
 };
-const OVERLAY_PATHS: Record<Exclude<Overlay, null>, string> = { rules: '/rules', settings: '/settings' };
+const OVERLAY_PATHS: Record<Exclude<Overlay, null>, string> = {
+  rules: '/rules',
+  settings: '/settings',
+  shop: '/shop',
+  privacy: '/privacy',
+  terms: '/terms',
+};
 const PLAY_PATH = '/play';
 
 function fromPath(pathname: string): { tab: Tab; overlay: Overlay } {
