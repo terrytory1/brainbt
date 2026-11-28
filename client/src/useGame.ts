@@ -10,6 +10,18 @@ import {
 } from '@brain/shared';
 import { socket } from './socket';
 
+/** 서버가 이 시간 안에 응답하지 않으면 실패로 처리 (버튼이 무한정 멈춰 있지 않게) */
+const ACK_TIMEOUT_MS = 8000;
+const NO_RESPONSE = { ok: false as const, error: '서버 응답이 없어요. 잠시 후 다시 시도해 주세요' };
+
+async function safe<T>(p: Promise<T>): Promise<T | typeof NO_RESPONSE> {
+  try {
+    return await p;
+  } catch {
+    return NO_RESPONSE;
+  }
+}
+
 export type View = { name: 'home' } | { name: 'queue' } | { name: 'room'; code: string } | { name: 'match' };
 
 export interface MatchState {
@@ -54,6 +66,8 @@ export function useGame() {
     const onConnectError = (err: Error) => {
       // 서버가 버전 때문에 거부하면 자동 재접속도 멈춘다
       if (err.message === UPDATE_REQUIRED) setUpdateRequired(true);
+      else if (err.message === 'too_many_connections')
+        setNotice('같은 네트워크에서 접속이 너무 많아요. 다른 탭을 닫고 새로고침해 주세요');
     };
     const onDisconnect = () => {
       setConnected(false);
@@ -142,7 +156,7 @@ export function useGame() {
   const quickMatch = useCallback(
     async (nickname: string) => {
       setView({ name: 'queue' });
-      const res = await socket.emitWithAck('queue:join', nickname);
+      const res = await safe(socket.timeout(ACK_TIMEOUT_MS).emitWithAck('queue:join', nickname));
       if (!res.ok) {
         setNotice(res.error);
         setView({ name: 'home' });
@@ -153,7 +167,7 @@ export function useGame() {
 
   const createRoom = useCallback(
     async (nickname: string) => {
-      const res = await socket.emitWithAck('room:create', nickname);
+      const res = await safe(socket.timeout(ACK_TIMEOUT_MS).emitWithAck('room:create', nickname));
       if (res.ok) setView({ name: 'room', code: res.code });
       else setNotice(res.error);
     },
@@ -161,12 +175,12 @@ export function useGame() {
   );
 
   const startBot = useCallback(async (nickname: string, skill: BotSkill) => {
-    const res = await socket.emitWithAck('bot:start', { nickname, skill });
+    const res = await safe(socket.timeout(ACK_TIMEOUT_MS).emitWithAck('bot:start', { nickname, skill }));
     if (!res.ok) setNotice(res.error);
   }, []);
 
   const joinRoom = useCallback(async (code: string, nickname: string) => {
-    const res = await socket.emitWithAck('room:join', { code, nickname });
+    const res = await safe(socket.timeout(ACK_TIMEOUT_MS).emitWithAck('room:join', { code, nickname }));
     if (!res.ok) setNotice(res.error);
     return res.ok;
   }, []);

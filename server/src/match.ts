@@ -12,6 +12,7 @@ import {
   type Timing,
 } from '@brain/shared';
 import { botThink } from './bot';
+import { log } from './log';
 import type { GameServer, GameSocket } from './types';
 
 /** 매치 참가자: 사람(소켓) 또는 서버가 직접 움직이는 봇 */
@@ -59,6 +60,7 @@ export class Match {
   private startAt = 0;
   private endAt = 0;
   private phase: 'idle' | 'round' | 'between' | 'done' = 'idle';
+  private startedAt = 0;
   private timer: NodeJS.Timeout | undefined;
   private readonly botTimers = new Set<NodeJS.Timeout>();
   private readonly rematch = new Set<string>();
@@ -130,6 +132,14 @@ export class Match {
         totalRounds: this.games.length,
       });
     }
+    this.startedAt = Date.now();
+    log.info('match_start', {
+      matchId: this.id,
+      games: this.games,
+      players: this.players.map((p) =>
+        p.participant.kind === 'bot' ? `bot:${p.participant.skill}` : p.participant.socket.data.platform,
+      ),
+    });
     this.nextRound();
   }
 
@@ -243,6 +253,13 @@ export class Match {
       winnerId: winnerId ?? null,
       totals: this.collect((p) => p.total),
       reason,
+    });
+    log.info('match_end', {
+      matchId: this.id,
+      reason,
+      rounds: this.round + 1,
+      durationSec: Math.round((Date.now() - this.startedAt) / 1000),
+      vsBot: this.players.some((p) => p.participant.kind === 'bot'),
     });
     this.schedule(KEEP_AFTER_END_MS, () => this.dispose());
   }

@@ -60,7 +60,7 @@ function bot(c: Client, smart: boolean) {
       const choice = smart ? question.answer : (question.answer + 1) % question.choices.length;
       c.emit('answer', { round: r.round, q, choice });
       q++;
-      setTimeout(tick, 25);
+      setTimeout(tick, 80); // 사람 속도 (서버 연타 제한 15회/초 이하)
     };
     setTimeout(tick, r.startsInMs + 5);
   });
@@ -230,5 +230,31 @@ describe('bot', () => {
     const m2 = await second;
     expect(m2.matchId).not.toBe(m1.matchId);
     expect(m2.players.some((p) => p.isBot)).toBe(true);
+  });
+});
+
+describe('limits', () => {
+  it('IP 하나당 동시 연결 수를 제한한다', async () => {
+    const { client } = await setup({ maxConnectionsPerIp: 2 });
+    const ok = [client(), client()];
+    await Promise.all(ok.map((c) => new Promise<void>((r) => c.once('connect', () => r()))));
+    const third = client();
+    const err = await new Promise<Error>((r) => third.once('connect_error', r));
+    expect(err.message).toBe('too_many_connections');
+
+    // 하나가 나가면 다시 들어올 수 있다
+    ok[0].disconnect();
+    await new Promise((r) => setTimeout(r, 100));
+    const fourth = client();
+    await new Promise<void>((r) => fourth.once('connect', () => r()));
+  });
+
+  it('이벤트를 과도하게 보내면 연결을 끊는다', async () => {
+    const { client } = await setup();
+    const c = client();
+    await new Promise<void>((r) => c.once('connect', () => r()));
+    const closed = new Promise<void>((r) => c.once('disconnect', () => r()));
+    for (let i = 0; i < 200; i++) c.emit('queue:leave');
+    await closed;
   });
 });
