@@ -45,12 +45,19 @@ export function MatchScreen({ game, match }: { game: Game; match: MatchState }) 
     vibrate(ok ? 8 : [30, 40, 30]);
   };
 
-  // 데스크톱: 숫자키 1~4로 답하기
+  // 데스크톱: 숫자키 1~4로 답하기 (방향 판단은 방향키도 가능)
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || !question) return;
     const onKey = (e: KeyboardEvent) => {
+      if (question.kind === 'flanker' && e.key.startsWith('Arrow')) {
+        e.preventDefault();
+        const dir = e.key.slice(5).toLowerCase() as (typeof question.choices)[number];
+        const i = question.choices.indexOf(dir);
+        if (i >= 0) choose(i);
+        return;
+      }
       const i = Number(e.key) - 1;
-      if (i >= 0 && i < 4) choose(i);
+      if (i >= 0 && i < question.choices.length) choose(i);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

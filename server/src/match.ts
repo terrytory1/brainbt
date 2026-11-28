@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import {
-  ROUND_GAMES,
+  pickRoundGames,
   applyAnswer,
   generateQuestion,
   type AnswerMsg,
@@ -53,7 +53,8 @@ export class Match {
   readonly id = randomUUID();
   private readonly players: PlayerState[];
   private round = -1;
-  private game: GameId = ROUND_GAMES[0];
+  private readonly games: GameId[] = pickRoundGames();
+  private game: GameId = this.games[0];
   private seed = 0;
   private startAt = 0;
   private endAt = 0;
@@ -126,7 +127,7 @@ export class Match {
         matchId: this.id,
         you: p.info.id,
         players,
-        totalRounds: ROUND_GAMES.length,
+        totalRounds: this.games.length,
       });
     }
     this.nextRound();
@@ -134,9 +135,9 @@ export class Match {
 
   private nextRound(): void {
     this.round++;
-    if (this.round >= ROUND_GAMES.length) return this.finish('complete');
+    if (this.round >= this.games.length) return this.finish('complete');
 
-    this.game = ROUND_GAMES[this.round];
+    this.game = this.games[this.round];
     this.seed = randomInt(0, 0xffffffff);
     for (const p of this.players) {
       p.score = 0;

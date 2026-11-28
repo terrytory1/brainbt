@@ -1,8 +1,3 @@
-import type { GameId } from './games';
-
-/** 한 판 = 라운드 3개 */
-export const ROUND_GAMES: GameId[] = ['math', 'stroop', 'compare'];
-
 export const TIMING = {
   /** 라운드 시작 전 카운트다운 */
   countdownMs: 3000,

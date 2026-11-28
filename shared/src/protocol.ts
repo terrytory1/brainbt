@@ -6,10 +6,10 @@ import type { GameId } from './games';
  * - 문제 생성 규칙 (같은 시드 → 같은 문제가 깨지므로, 다른 버전끼리는 매칭하지 않는다)
  * - 점수 규칙
  */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2; // v2: 미니게임 4종 추가 (방향 판단, 규칙 전환, 개수 세기, 기억 비교)
 
 /** 서버가 받아주는 가장 오래된 클라이언트 버전. 이보다 낮으면 업데이트 요구 */
-export const MIN_PROTOCOL_VERSION = 1;
+export const MIN_PROTOCOL_VERSION = 2; // v1 은 새 게임을 그릴 수 없음 (아직 출시 전이라 바로 올림)
 
 export type Platform = 'web' | 'ios' | 'android';
 

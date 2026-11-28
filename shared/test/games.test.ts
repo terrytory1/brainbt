@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { COLOR_IDS, generateQuestion, type GameId } from '../src/games';
+import { COLOR_IDS, GAMES, GAME_IDS, ROUNDS_PER_MATCH, generateQuestion, pickRoundGames } from '../src/games';
 import { applyAnswer, SCORE } from '../src/rules';
 
-const GAME_IDS: GameId[] = ['math', 'stroop', 'compare'];
 const SEEDS = [0, 1, 42, 123456789, 0xffffffff];
 
 describe('generateQuestion', () => {
@@ -69,5 +68,63 @@ describe('applyAnswer', () => {
   it('오답은 콤보를 끊고 감점하지만 0점 밑으로는 안 내려간다', () => {
     expect(applyAnswer({ score: 30, combo: 5 }, false)).toEqual({ score: 0, combo: 0, delta: -30 });
     expect(applyAnswer({ score: 500, combo: 5 }, false).score).toBe(500 - SCORE.wrongPenalty);
+  });
+});
+
+describe('새 미니게임', () => {
+  it('방향 판단: 정답은 가운데 화살표', () => {
+    for (const s of SEEDS)
+      for (let i = 0; i < 40; i++) {
+        const q = generateQuestion('flanker', s, i);
+        if (q.kind !== 'flanker') throw new Error();
+        expect(q.arrows).toHaveLength(5);
+        expect(q.choices[q.answer]).toBe(q.arrows[2]);
+      }
+  });
+
+  it('규칙 전환: 규칙에 맞는 답', () => {
+    for (const s of SEEDS)
+      for (let i = 0; i < 40; i++) {
+        const q = generateQuestion('switch', s, i);
+        if (q.kind !== 'switch') throw new Error();
+        expect(q.number).not.toBe(5);
+        const expected = q.rule === 'parity' ? (q.number % 2 ? 0 : 1) : q.number < 5 ? 0 : 1;
+        expect(q.answer).toBe(expected);
+      }
+  });
+
+  it('개수 세기: 정답은 실제 개수, 보기는 오름차순', () => {
+    for (const s of SEEDS)
+      for (let i = 0; i < 40; i++) {
+        const q = generateQuestion('count', s, i);
+        if (q.kind !== 'count') throw new Error();
+        expect(q.cells).toHaveLength(q.columns * q.columns);
+        expect(q.choices[q.answer]).toBe(q.cells.filter((c) => c === q.target).length);
+        expect(q.choices).toEqual([...q.choices].sort((a, b) => a - b));
+      }
+  });
+
+  it('기억 비교: 바로 전 문제의 그림과 비교한다', () => {
+    for (const s of SEEDS) {
+      let same = 0;
+      for (let i = 1; i < 60; i++) {
+        const prev = generateQuestion('nback', s, i - 1);
+        const q = generateQuestion('nback', s, i);
+        if (q.kind !== 'nback' || prev.kind !== 'nback') throw new Error();
+        expect(q.answer).toBe(q.symbol === prev.symbol ? 1 : 0);
+        same += q.answer;
+      }
+      expect(same).toBeGreaterThan(5); // "같아요"가 너무 드물지 않게
+    }
+  });
+});
+
+describe('pickRoundGames', () => {
+  it('카테고리마다 하나씩, 3라운드', () => {
+    for (let t = 0; t < 50; t++) {
+      const games = pickRoundGames();
+      expect(games).toHaveLength(ROUNDS_PER_MATCH);
+      expect(new Set(games.map((g) => GAMES[g].category)).size).toBe(3);
+    }
   });
 });

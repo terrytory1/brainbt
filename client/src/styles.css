@@ -370,6 +370,132 @@ input:focus {
   font-size: 2rem;
 }
 
+.row2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.row2 .choice {
+  min-height: 110px;
+  font-size: 1.4rem;
+}
+.row4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.row4 .choice {
+  min-height: 72px;
+}
+
+/* 방향 판단 */
+.prompt.arrows {
+  font-size: 3rem;
+  letter-spacing: 0.08em;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.prompt.arrows .center {
+  color: var(--warn);
+}
+.row2 .choice[class*='dir-'],
+.dpad .choice {
+  font-size: 2.6rem;
+}
+.dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-areas:
+    '. up .'
+    'left . right'
+    '. down .';
+  gap: 10px;
+}
+.dpad .choice {
+  min-height: 76px;
+}
+.dir-up {
+  grid-area: up;
+}
+.dir-left {
+  grid-area: left;
+}
+.dir-right {
+  grid-area: right;
+}
+.dir-down {
+  grid-area: down;
+}
+
+/* 규칙 전환: 규칙마다 색을 달리해서 바뀐 걸 바로 알아채게 */
+.rule {
+  align-self: center;
+  padding: 8px 16px;
+  border-radius: 99px;
+  font-weight: 800;
+}
+.rule.rule-parity {
+  background: #4c8dff33;
+  color: #8fb6ff;
+}
+.rule.rule-size {
+  background: #ff5a5f33;
+  color: #ff9a9d;
+}
+.choice.rule-parity {
+  border-color: #4c8dff88;
+}
+.choice.rule-size {
+  border-color: #ff5a5f88;
+}
+.prompt.huge {
+  font-size: 5rem;
+  min-height: 0;
+}
+
+/* 개수 세기 */
+.target {
+  color: var(--warn);
+  font-size: 1.8rem;
+  vertical-align: middle;
+}
+.count-grid {
+  display: grid;
+  gap: 6px;
+  max-width: 300px;
+  width: 100%;
+  margin: 0 auto;
+}
+.count-grid span {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  font-size: 1.7rem;
+  background: #0e0c22;
+  border-radius: 10px;
+}
+
+/* 기억 비교 */
+.nback-card {
+  align-self: center;
+  width: 160px;
+  height: 160px;
+  display: grid;
+  place-items: center;
+  font-size: 5.5rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  animation: deal 0.18s ease-out;
+}
+@keyframes deal {
+  from {
+    transform: translateY(12px) scale(0.92);
+    opacity: 0.2;
+  }
+}
+
 .flash {
   position: absolute;
   inset: -8px;

@@ -10,8 +10,12 @@ const PROFILE: Record<BotSkill, { speed: number; accuracy: number }> = {
 /** 게임별 기본 반응시간(ms). 사람 기준 평균 정도 */
 const BASE_MS: Record<GameId, number> = {
   math: 1150,
-  stroop: 850,
   compare: 1350,
+  stroop: 850,
+  flanker: 650,
+  switch: 950,
+  count: 1700,
+  nback: 800,
 };
 
 const NAMES = ['번개봇', '계산봇', '집중봇', '두뇌봇', '반짝봇'];

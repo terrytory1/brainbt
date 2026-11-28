@@ -11,7 +11,13 @@ export const COLORS: Record<ColorId, { label: string; hex: string }> = {
   yellow: { label: '노랑', hex: '#ffc531' },
 };
 
-export type GameId = 'math' | 'stroop' | 'compare';
+export type GameId = 'math' | 'compare' | 'stroop' | 'flanker' | 'switch' | 'count' | 'nback';
+
+export const DIRS = ['up', 'left', 'right', 'down'] as const;
+export type Dir = (typeof DIRS)[number];
+export const ARROWS: Record<Dir, string> = { up: '↑', left: '←', right: '→', down: '↓' };
+
+export type SwitchRule = 'parity' | 'size';
 
 export interface MathQuestion {
   kind: 'math';
@@ -38,13 +44,81 @@ export interface CompareQuestion {
   answer: number;
 }
 
-export type Question = MathQuestion | StroopQuestion | CompareQuestion;
+export interface FlankerQuestion {
+  kind: 'flanker';
+  /** 가운데(2번) 화살표가 정답 */
+  arrows: Dir[];
+  choices: Dir[];
+  answer: number;
+}
 
-export const GAMES: Record<GameId, { name: string; instruction: string }> = {
-  math: { name: '빠른 계산', instruction: '정답을 골라요' },
-  stroop: { name: '색깔 판단', instruction: '글자의 뜻 말고 "색깔"을 골라요' },
-  compare: { name: '더 큰 쪽', instruction: '값이 더 큰 식을 골라요' },
+export interface SwitchQuestion {
+  kind: 'switch';
+  rule: SwitchRule;
+  number: number;
+  choices: string[];
+  answer: number;
+}
+
+export interface CountQuestion {
+  kind: 'count';
+  /** 격자 칸 (빈 칸은 '') */
+  cells: string[];
+  columns: number;
+  target: string;
+  choices: number[];
+  answer: number;
+}
+
+export interface NbackQuestion {
+  kind: 'nback';
+  symbol: string;
+  /** 첫 문제: 비교할 대상이 없으니 기억만 */
+  first: boolean;
+  choices: string[];
+  answer: number;
+}
+
+export type Question =
+  | MathQuestion
+  | StroopQuestion
+  | CompareQuestion
+  | FlankerQuestion
+  | SwitchQuestion
+  | CountQuestion
+  | NbackQuestion;
+
+export type Category = 'calc' | 'focus' | 'memory';
+
+export const CATEGORIES: Record<Category, { name: string; games: GameId[] }> = {
+  calc: { name: '계산', games: ['math', 'compare'] },
+  focus: { name: '집중', games: ['stroop', 'flanker', 'switch'] },
+  memory: { name: '관찰·기억', games: ['count', 'nback'] },
 };
+
+export const GAMES: Record<GameId, { name: string; instruction: string; category: Category }> = {
+  math: { name: '빠른 계산', instruction: '정답을 골라요', category: 'calc' },
+  compare: { name: '더 큰 쪽', instruction: '값이 더 큰 식을 골라요', category: 'calc' },
+  stroop: { name: '색깔 판단', instruction: '글자의 뜻 말고 "색깔"을 골라요', category: 'focus' },
+  flanker: { name: '방향 판단', instruction: '가운데 화살표의 방향만 골라요', category: 'focus' },
+  switch: { name: '규칙 전환', instruction: '위에 나온 규칙대로 숫자를 판단해요', category: 'focus' },
+  count: { name: '개수 세기', instruction: '찾는 모양이 몇 개인지 세요', category: 'memory' },
+  nback: { name: '기억 비교', instruction: '바로 전 그림과 같은지 판단해요', category: 'memory' },
+};
+
+export const GAME_IDS = Object.keys(GAMES) as GameId[];
+
+export const ROUNDS_PER_MATCH = 3;
+
+/** 한 판의 라운드 구성: 카테고리마다 하나씩, 순서는 랜덤 */
+export function pickRoundGames(rand: () => number = Math.random): GameId[] {
+  const picks = Object.values(CATEGORIES).map((c) => c.games[Math.floor(rand() * c.games.length)]);
+  for (let i = picks.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [picks[i], picks[j]] = [picks[j], picks[i]];
+  }
+  return picks.slice(0, ROUNDS_PER_MATCH);
+}
 
 function genMath(rng: Rng, index: number): MathQuestion {
   const e = makeExpr(rng, levelFor(index));
@@ -89,6 +163,92 @@ function genCompare(rng: Rng, index: number): CompareQuestion {
   return { kind: 'compare', choices: [a.text, b.text], answer: a.value > b.value ? 0 : 1 };
 }
 
+function genFlanker(rng: Rng, index: number): FlankerQuestion {
+  const level = levelFor(index, 4, 3);
+  const dirs: Dir[] = level >= 2 ? [...DIRS] : ['left', 'right'];
+  const center = rng.pick(dirs);
+  const others = dirs.filter((d) => d !== center);
+  const congruent = rng.next() < [0.5, 0.35, 0.35, 0.25][level];
+  let arrows: Dir[];
+  if (congruent) arrows = Array(5).fill(center);
+  else if (level >= 3) arrows = Array.from({ length: 5 }, () => rng.pick(others)); // 주변이 제각각
+  else arrows = Array(5).fill(rng.pick(others));
+  arrows[2] = center;
+  return { kind: 'flanker', arrows, choices: dirs, answer: dirs.indexOf(center) };
+}
+
+const SWITCH_CHOICES: Record<SwitchRule, string[]> = {
+  parity: ['홀수', '짝수'],
+  size: ['5보다 작다', '5보다 크다'],
+};
+
+function genSwitch(rng: Rng, index: number): SwitchQuestion {
+  // 처음엔 규칙 하나씩 익히고, 그다음부터 랜덤으로 바뀐다
+  const rule: SwitchRule = index < 3 ? 'parity' : index < 6 ? 'size' : rng.next() < 0.5 ? 'parity' : 'size';
+  const number = rng.pick([1, 2, 3, 4, 6, 7, 8, 9]);
+  const answer = rule === 'parity' ? (number % 2 === 1 ? 0 : 1) : number < 5 ? 0 : 1;
+  return { kind: 'switch', rule, number, choices: SWITCH_CHOICES[rule], answer };
+}
+
+/** 개수 세기: 난이도가 오르면 칸이 많아지고 비슷한 모양이 섞인다 */
+const COUNT_POOLS = [
+  ['●', '▲'],
+  ['●', '▲', '■'],
+  ['●', '▲', '■'],
+  ['●', '▲', '■', '★'],
+  ['●', '○', '■', '◆'],
+];
+
+function genCount(rng: Rng, index: number): CountQuestion {
+  const level = levelFor(index);
+  const columns = level < 2 ? 3 : 4;
+  const size = columns * columns;
+  const pool = COUNT_POOLS[level];
+  const target = rng.pick(pool);
+  const n = level < 2 ? rng.int(2, 6) : rng.int(3, 9);
+  const distractors = pool.filter((s) => s !== target);
+  const cells: string[] = Array.from({ length: size }, (_, i) =>
+    i < n ? target : rng.next() < 0.25 ? '' : rng.pick(distractors),
+  );
+  rng.shuffle(cells);
+
+  const set = new Set<number>([n]);
+  for (const o of rng.shuffle([-2, -1, 1, 2, 3])) {
+    if (set.size >= 4) break;
+    if (n + o >= 0 && n + o <= size) set.add(n + o);
+  }
+  const choices = [...set].sort((a, b) => a - b);
+  return { kind: 'count', cells, columns, target, choices, answer: choices.indexOf(n) };
+}
+
+const NBACK_SYMBOLS = ['●', '▲', '■', '★', '◆', '♥'];
+const NBACK_SAME_P = 0.4;
+
+/** 기억 비교용 그림 순서. i번 그림은 i-1번에 의존하므로 처음부터 계산한다 (문제 수가 적어 비용 무시 가능) */
+export function nbackSequence(seed: number, upTo: number): string[] {
+  const seq: string[] = [];
+  for (let k = 0; k <= upTo; k++) {
+    const rng = new Rng(hashSeed(seed ^ 0x5bd1e995, k));
+    const prev = seq[k - 1];
+    if (prev !== undefined && rng.next() < NBACK_SAME_P) seq.push(prev);
+    else seq.push(rng.pick(NBACK_SYMBOLS.filter((s) => s !== prev)));
+  }
+  return seq;
+}
+
+function genNback(seed: number, index: number): NbackQuestion {
+  const seq = nbackSequence(seed, index);
+  const symbol = seq[index];
+  if (index === 0) return { kind: 'nback', symbol, first: true, choices: ['기억했어요'], answer: 0 };
+  return {
+    kind: 'nback',
+    symbol,
+    first: false,
+    choices: ['달라요', '같아요'],
+    answer: symbol === seq[index - 1] ? 1 : 0,
+  };
+}
+
 /** 같은 (game, seed, index)는 언제나 같은 문제 */
 export function generateQuestion(game: GameId, seed: number, index: number): Question {
   const rng = new Rng(hashSeed(seed, index));
@@ -99,5 +259,13 @@ export function generateQuestion(game: GameId, seed: number, index: number): Que
       return genStroop(rng, index);
     case 'compare':
       return genCompare(rng, index);
+    case 'flanker':
+      return genFlanker(rng, index);
+    case 'switch':
+      return genSwitch(rng, index);
+    case 'count':
+      return genCount(rng, index);
+    case 'nback':
+      return genNback(seed, index);
   }
 }
